@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Closing a web tab closes its browser pages.** Before, every web tab left its pages open in the browser,
+  so they piled up. The engine now remembers which pages each web tab opened (its first page, and tabs
+  opened in it), and when the web tab closes, closes those, except one another web tab shows. Pages an
+  agent opened stay. The mod's `close()` also runs when Herdr quits and can't tell which, so the engine
+  waits a moment (`release-soon`): a page a view takes up again (a reload) stays, and with Herdr no longer
+  running (a quit) every page stays, so the web tabs find them after a restart.
 - `install.mjs --link <app home>`: a second window's app home on the same machine (Linux or macOS) shares
   this one's web tab through links to its mods and `data/webtab`: one engine, one browser and one
   identity for both windows. Each window's requests still land in that window, since its terminals

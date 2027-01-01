@@ -55,6 +55,20 @@ browser twice. The test now writes random ports before every install, and
 | when the browser dies, the engine relaunches it and the view comes back | Chromium crashes or gets closed; the tab must recover by itself. |
 | `--stop` ends the engine and its browser | Uninstall and upgrades depend on it. |
 
+### Closing a web tab (`test/engine.test.mjs`)
+
+| Test | Why |
+|---|---|
+| a released view closes the pages it opened, and only those no other view shows | Pages piled up in the browser; another web tab's or an agent's pages must stay. |
+| release-soon: a closed web tab's pages go once Herdr is seen running | What closing a web tab does. |
+| release-soon: when Herdr has quit, the pages stay for the restart | `close()` also runs on quit; checked failing with the running check removed. |
+| release-soon: a page a new copy takes up again (a reload) stays | A reload is a close and a new copy; checked failing with the re-attach check removed. |
+
+Found in Herdr first: `close()` sees its own pane still listed, whether the tab closed or Herdr quits, so
+the mod can't decide; the engine decides a moment later. Checked in Herdr on macOS: a web tab's page was
+gone 8 s after its tab closed. A real quit hasn't been tried. A web tab closed while it isn't shown gets no
+`close()` from Herdr, so its pages stay.
+
 ### Frames at display scale 2 (`test/frames.test.mjs`)
 
 Its own engine at display scale 2, because the shared one above runs at 1, where none of this shows.

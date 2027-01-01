@@ -18,9 +18,9 @@ import net from "node:net";
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
-import { spawn } from "node:child_process";
+import { spawn, execFile } from "node:child_process";
 import {
-  VERSION, appHome, loadConfig, findChrome, systemDpr, ensureEngine, stopEngine, engineStatus, newToken, fwd, alive, waitExit, killTree, rateLimit, NODE_DIR,
+  VERSION, appHome, loadConfig, findChrome, systemDpr, ensureEngine, stopEngine, engineStatus, newToken, fwd, alive, waitExit, killTree, rateLimit, NODE_DIR, which,
 } from "./common.mjs";
 
 const args = process.argv.slice(2);
@@ -280,7 +280,25 @@ function remoteText(a) {
 
 // ---------- one view = one web tab in Herdr showing one browser tab ----------
 // What a view in observe-only mode may still ask for: nothing here touches the page.
-const VIEW_ONLY = new Set(["attach", "resize", "switch", "cursor", "copy"]);
+const VIEW_ONLY = new Set(["attach", "resize", "switch", "cursor", "copy", "release", "release-soon"]);
+
+const RELEASE_GRACE_MS = Number(process.env.WEBTAB_RELEASE_GRACE_MS) || 5000;
+/** Closes these pages, unless a view (other than `except`) shows one. */
+async function releasePages(ids, except) {
+  for (const id of ids) {
+    if ([...views].some((v) => v !== except && !v.closed && v.target === id)) { log(`kept ${id.slice(0, 6)}: a web tab shows it`); continue; }
+    await fetch(`${CDP}/json/close/${encodeURIComponent(id)}`).catch(() => {});
+    log(`released ${id.slice(0, 6)}`);
+  }
+}
+/** Whether this app home's Herdr window runs (herdr-app status). Tests answer from WEBTAB_HERDR_CHECK's file. */
+async function herdrRunning() {
+  const f = process.env.WEBTAB_HERDR_CHECK;
+  if (f) { try { return fs.readFileSync(f, "utf8").trim() === "running"; } catch { return false; } }
+  const bin = which("herdr-app");
+  if (!bin) return false;
+  return new Promise((r) => execFile(bin, ["status"], { env: { ...process.env, HERDR_APP_HOME: HOME }, timeout: 8000, windowsHide: true }, (e) => r(!e)));
+}
 let viewSeq = 0;
 class View {
   constructor(sock) {
@@ -347,7 +365,7 @@ class View {
     debug(`view ${this.vid}: attach ${targetId?.slice(0, 6) || "new"} ${url ? url.slice(0, 40) : ""}`);
     const stale = () => seq !== this.attachSeq || this.closed;
     let id = targetId && tabs.has(targetId) ? targetId : null;
-    if (!id) [id, url] = await this.newTab(url);
+    if (!id) { [id, url] = await this.newTab(url); (this.opened ||= new Set()).add(id); } // this view's own pages: release closes them
     if (stale()) return;
     const old = this.ws; this.ws = null; try { old?.close(); } catch {}
     for (const r of this.pending.values()) r(null); this.pending.clear();
@@ -571,6 +589,21 @@ class View {
       case "reload": this.lastLocalNav = Date.now(); return this.send("Page.reload");
       case "newtab": return this.attach(null, typeof c.url === "string" ? c.url : null); // attach opens the tab, in command order
       case "closetab": this.lastLocalNav = Date.now(); return fetch(`${CDP}/json/close/${encodeURIComponent(String(c.id))}`);
+      // The web tab closed: the pages it opened go too, except one another web tab shows. Pages it didn't
+      // open (an agent's, another view's) stay.
+      case "release": { const ids = [...(this.opened || [])]; this.opened = new Set(); return releasePages(ids, this); }
+      // What the mod's close() sends. close() also runs when Herdr quits, and the mod can't tell which, so
+      // this waits a moment: a page a view has taken up again (a reload) stays, and with Herdr not running
+      // (a quit) everything stays, so the web tabs find their pages after a restart.
+      case "release-soon": {
+        const ids = [...(this.opened || [])]; this.opened = new Set();
+        if (!ids.length) return;
+        setTimeout(async () => {
+          if (!(await herdrRunning())) { log(`view ${this.vid}: Herdr isn't running; keeping ${ids.length} page(s)`); return; }
+          releasePages(ids, null).catch(() => {});
+        }, RELEASE_GRACE_MS);
+        return;
+      }
       case "switch": return this.attach(String(c.id), null);
       case "mouse": return this.pointer({ type: ["mousePressed", "mouseReleased", "mouseMoved"].includes(c.type) ? c.type : "mouseMoved", x: num(c.x), y: num(c.y),
         button: ["left", "right", "middle", "none"].includes(c.button) ? c.button : "none", buttons: num(c.buttons), clickCount: num(c.clickCount), modifiers: num(c.modifiers) });

@@ -458,6 +458,9 @@ export default class WebTab extends View {
   }
 
   async close() {
+    // Closing this web tab closes the browser pages it opened. close() also runs when Herdr quits (the pane
+    // is still listed either way), so the engine decides a moment later: with Herdr gone it keeps them.
+    if (this.sock) { try { await this.sock.write(JSON.stringify({ t: "release-soon" }) + "\n"); } catch {} }
     try { this.sock?.close(); } catch {}
     const n = (LIVE_KEYS.get(this.propsKey) || 1) - 1;
     if (n > 0) LIVE_KEYS.set(this.propsKey, n); else LIVE_KEYS.delete(this.propsKey);

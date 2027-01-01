@@ -82,7 +82,9 @@ before(async () => {
     chromeArgs: process.env.CI && process.platform === "linux" ? ["--no-sandbox"] : [] };
   fs.writeFileSync(path.join(HOME, "data", "webtab", "config.json"), JSON.stringify(conf));
   cfg = loadConfig(HOME).cfg;
-  engine = spawn(process.execPath, [ENGINE, "--app-home", HOME], { stdio: "ignore", env: { ...process.env, WEBTAB_DEBUG: "1" } });
+  // A short grace for release-soon, and Herdr's "running?" answer from a file the release tests set.
+  engine = spawn(process.execPath, [ENGINE, "--app-home", HOME], { stdio: "ignore", env: { ...process.env, WEBTAB_DEBUG: "1",
+    WEBTAB_RELEASE_GRACE_MS: "400", WEBTAB_HERDR_CHECK: path.join(HOME, "herdr-running") } });
   await waitFor(async () => (await status()).ready, 30000, "engine ready");
 });
 
@@ -284,6 +286,71 @@ test("tabs: new tab, tab list, switch back, close", { skip }, async () => {
   await view.next((m) => m.t === "attached" && m.target === target, 10000, "switch back");
   view.send({ t: "closetab", id: att.target });
   await waitFor(async () => !(await status()).tabs.some((t) => t.id === att.target), 5000, "tab closed");
+});
+
+const herdrIs = (state) => fs.writeFileSync(path.join(HOME, "herdr-running"), state);
+async function viewWithPage(hash) {
+  const v = await connectView(token());
+  await v.next((m) => m.t === "hello");
+  v.send({ t: "resize", w: 400, h: 300 });
+  v.send({ t: "attach", target: null, url: `about:blank#${hash}` });
+  return { v, page: (await v.next((m) => m.t === "attached", 10000, hash)).target };
+}
+
+// close() runs both when a web tab closes and when Herdr quits, and the mod can't tell which (its pane is
+// still listed either way). So the engine decides a moment later: a page a view has taken up again (a
+// reload) stays; with Herdr gone (a quit) everything stays, so the web tabs find their pages after a
+// restart; with Herdr running and the page left alone, the tab was closed, and its pages go.
+test("release-soon: a closed web tab's pages go once Herdr is seen running", { skip }, async () => {
+  herdrIs("running");
+  const { v, page } = await viewWithPage("soon-closed");
+  v.send({ t: "release-soon" }); v.sock.destroy();
+  await waitFor(async () => !(await status()).tabs.some((t) => t.id === page), 5000, "the closed tab's page gone");
+});
+
+test("release-soon: when Herdr has quit, the pages stay for the restart", { skip }, async () => {
+  herdrIs("stopped");
+  const { v, page } = await viewWithPage("soon-quit");
+  v.send({ t: "release-soon" }); v.sock.destroy();
+  await sleep(1200);
+  assert.ok((await status()).tabs.some((t) => t.id === page), "kept");
+  herdrIs("running");
+});
+
+test("release-soon: a page a new copy takes up again (a reload) stays", { skip }, async () => {
+  herdrIs("running");
+  const { v, page } = await viewWithPage("soon-reload");
+  v.send({ t: "release-soon" }); v.sock.destroy();
+  const again = await connectView(token());
+  await again.next((m) => m.t === "hello");
+  again.send({ t: "attach", target: page, url: null });
+  await again.next((m) => m.t === "attached" && m.target === page, 10000, "taken up again");
+  await sleep(1200);
+  assert.ok((await status()).tabs.some((t) => t.id === page), "kept");
+  again.sock.destroy();
+});
+
+// Closing a web tab closes the browser pages it opened (its first page, and tabs opened in it), unless
+// another web tab shows one. Pages it didn't open (an agent's, another web tab's) stay. Before, every
+// web tab left its pages behind, and they piled up in the browser.
+test("a released view closes the pages it opened, and only those no other view shows", { skip }, async () => {
+  const a = await connectView(token());
+  await a.next((m) => m.t === "hello");
+  a.send({ t: "resize", w: 400, h: 300 });
+  a.send({ t: "attach", target: null, url: "about:blank#released-1" });
+  const first = (await a.next((m) => m.t === "attached", 10000, "a's page")).target;
+  a.send({ t: "newtab", url: "about:blank#released-2" });
+  const second = (await a.next((m) => m.t === "attached" && m.target !== first, 10000, "a's second page")).target;
+  // Another web tab shows a's first page: that one must stay.
+  const b = await connectView(token());
+  await b.next((m) => m.t === "hello");
+  b.send({ t: "attach", target: first, url: null });
+  await b.next((m) => m.t === "attached" && m.target === first, 10000, "b on a's first page");
+  a.send({ t: "release" });
+  await waitFor(async () => !(await status()).tabs.some((t) => t.id === second), 5000, "a's second page closed");
+  assert.ok((await status()).tabs.some((t) => t.id === first), "the page b shows stays");
+  assert.ok((await status()).tabs.some((t) => t.id === target), "a page a didn't open stays");
+  a.sock.destroy(); b.sock.destroy();
 });
 
 test("two quick switches end on the second tab, and the first never navigates it", { skip }, async () => {
