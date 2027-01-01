@@ -10,5 +10,11 @@
       },
       "words": "browser web chrome chromium url internet page"
     }
+  ],
+  "link_handlers": [
+    {
+      "kind": "url",
+      "pattern": "^(?i)https?://"
+    }
   ]
 }

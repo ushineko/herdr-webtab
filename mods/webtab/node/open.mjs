@@ -74,7 +74,7 @@ export function route({ herdr, mod = true, chrome = true, platform, env }) {
 }
 
 export function parseArgs(argv) {
-  const o = { background: false, as: null, timeout: null, home: null, url: null, target: null, help: false };
+  const o = { background: false, as: null, timeout: null, home: null, url: null, target: null, help: false, canShow: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--background") o.background = true;
@@ -82,6 +82,7 @@ export function parseArgs(argv) {
     else if (a === "--timeout") o.timeout = Number(argv[++i]);
     else if (a === "--app-home") o.home = argv[++i];
     else if (a === "--target") o.target = argv[++i];
+    else if (a === "--can-show") o.canShow = true;
     else if (a === "-h" || a === "--help") o.help = true;
     else if (!o.url) o.url = a;
   }
@@ -115,6 +116,11 @@ const tabId = () => Date.now().toString(36) + crypto.randomBytes(3).toString("he
 
 async function main() {
   const o = parseArgs(process.argv.slice(2));
+  // link.js asks this before it takes a clicked link: Herdr is plainly running, so only the mod and a browser.
+  if (o.canShow) {
+    const home = appHome(o.home), { cfg } = loadConfig(home);
+    return fs.existsSync(path.join(home, "mods", "webtab", "mod.json")) && findChrome(cfg) ? EXIT.ok : EXIT.usage;
+  }
   if (o.help || (!o.url && !o.target)) {
     console.error("usage: webtab-open [--background] [--as <name>] [--timeout <s>] <url>\n       webtab-open --background --target <CDP target id>");
     return o.help ? EXIT.ok : EXIT.usage;

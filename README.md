@@ -113,6 +113,13 @@ The installer registers the MCP server `webtab` and explains the rest to agents 
   It goes in `~/.claude/skills/webtab` for Claude Code and in `~/.agents/skills/webtab`, which Codex,
   Antigravity and OpenCode read.
 - List tabs with `curl -s http://127.0.0.1:9441/status`.
+
+**Terminal links.** Ctrl-click (Cmd-click on macOS) on a web link in any Herdr terminal opens it in a web
+tab, in that terminal's space: handy for sign-ins that print a URL and a code (`aws sso login
+--use-device-code`, `az login --use-device-code`). Herdr adds the web tab to your personal layouts'
+`link_handlers` the first time it sees it; on a shipped layout, clone it first
+(`herdr-app do layout.clone '{"name":"main"}'`). A `localhost` address printed in a terminal on another
+machine, a non-web link, or no Chrome or Chromium here is left to the next handler or the system browser.
 - **Say who you are:** `curl -s -X POST "http://127.0.0.1:9441/claim?name=Claude%20Code"`. After that,
   the badge names you instead of "An agent".
 - **Let the person watch without touching:** add `"observe":true` to the web tab's props.

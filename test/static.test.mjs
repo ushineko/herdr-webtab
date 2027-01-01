@@ -24,7 +24,10 @@ test("mod manifests are valid and never dock themselves into a layout", () => {
     const j = JSON.parse(fs.readFileSync(path.join("mods", m, "mod.json"), "utf8"));
     assert.equal(j.place, "none", m);
   }
-  const palette = JSON.parse(fs.readFileSync("mods/webtab/mod.json", "utf8")).palette;
+  const webtab = JSON.parse(fs.readFileSync("mods/webtab/mod.json", "utf8"));
+  assert.deepEqual(webtab.link_handlers, [{ kind: "url", pattern: "^(?i)https?://" }], "terminal web links come to link.js");
+  assert.match(fs.readFileSync("mods/webtab/link.js", "utf8"), /export async function handleLink/);
+  const palette = webtab.palette;
   assert.deepEqual(palette[0].args, { name: "webtab-new" });
 });
 

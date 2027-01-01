@@ -101,6 +101,17 @@ Real sign-ins through it on macOS: `glab auth login --web` against a self-manage
 Microsoft (Azure AD) SSO: the question, the web tab, the sign-in, and the redirect to glab's
 `localhost:7171` callback all worked.
 
+### Terminal links (`test/link.test.mjs`)
+
+| Test | Why |
+|---|---|
+| loopback names: localhost, *.localhost, 127.x, 0.0.0.0, ::1, and nothing else | The rule that keeps another machine's `localhost` out of this machine's browser. |
+| web links open in a web tab, wherever the terminal runs | A device-code URL (fd-inspect's AWS and Azure sign-ins) works from any browser. |
+| a loopback address on another machine, and non-web links, go to the next handler | `http://localhost:3000` printed on another machine means that machine. |
+| --can-show: yes with the mod and a browser, no without the mod | `link.js` asks it before taking a click, so a missing piece falls back to the system browser. |
+
+`link.js` itself runs only in Herdr: checked there by hand (print a URL in a terminal, Cmd-click it).
+
 ### Installer (`test/install.test.mjs`)
 
 Runs `install.mjs` and `uninstall.mjs` against a **fake** Herdr app folder and a **fake** home folder,

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Terminal links:** Ctrl-click (Cmd-click on macOS) on a web link in any Herdr terminal opens it in a
+  web tab, in that terminal's space (`mods/webtab/link.js`). It's for sign-ins that only print a URL,
+  like `aws sso login --use-device-code` and `az login --use-device-code`, or anything in an ssh
+  session. A `localhost` address printed on another machine, a non-web link, or no Chrome/Chromium
+  here goes to the next link handler and then the system browser. Herdr adds the mod to your personal
+  layouts' `link_handlers` the first time it sees it; a shipped layout needs cloning first.
 - `webtab-open` falls back to the system browser whenever the web tab can't show the page, not only
   without a Herdr window: also when the webtab mod isn't installed in the app home, or no Chrome or
   Chromium is found. And the `BROWSER` launcher opens the system browser by itself when the opener is

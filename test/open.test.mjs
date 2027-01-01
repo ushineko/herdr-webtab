@@ -83,7 +83,7 @@ test("the command line: dry runs, bad URLs and --target", () => {
   assert.equal(cli(["--target", "ABCDEF0123456789"]).code, 1, "--target needs --background");
   assert.equal(cli(["--background", "--target", "../../etc"]).code, 1, "a target is an id, not a path");
   assert.equal(cli(["--background", "--target", "ABCDEF0123456789"]).code, 0);
-  assert.deepEqual(parseArgs(["--as", "me", "--timeout", "9", "https://a.b"]), { background: false, as: "me", timeout: 9, home: null, url: "https://a.b", target: null, help: false });
+  assert.deepEqual(parseArgs(["--as", "me", "--timeout", "9", "https://a.b"]), { background: false, as: "me", timeout: 9, home: null, url: "https://a.b", target: null, help: false, canShow: false });
 });
 
 test("the queue the dialog reads keeps order and drops requests that are gone", () => {
