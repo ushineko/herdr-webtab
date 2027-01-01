@@ -181,8 +181,10 @@ editing with `node ~/.config/herdr-app/mods/webtab/node/webtabd.mjs --stop`):
 
 ## Limits
 
-- **Tested on Windows 11 with Herdr 0.1.18.** The engine and installer are tested on Windows, macOS
-  and Linux in CI. The mod inside Herdr on macOS and Linux hasn't been tried yet; reports welcome.
+- **Tested on Windows 11 with Herdr 0.1.18, and on macOS with Herdr 0.1.21.** The engine and installer
+  are tested on Windows, macOS and Linux in CI. The mod inside Herdr on Linux hasn't been tried yet.
+- **Vivaldi doesn't work**: headless, it still draws its own interface inside the window, and the page
+  gets a small crop of it. Use Chrome, Chromium, Brave or Edge.
 - **Frames go through disk** (Herdr mods can only draw images from files). Expect about 20–45 fps and
   roughly a tenth of a second of extra lag. Fine for agent work and reading; video plays but isn't
   smooth. See [docs/upstream.md](docs/upstream.md) for the Herdr APIs that would fix this.

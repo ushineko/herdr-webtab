@@ -52,6 +52,15 @@ process.on("unhandledRejection", (e) => log("unhandled:", e?.stack || e));
 for (const f of fs.readdirSync(P.frames)) if (/\.jpg$/.test(f)) fs.unlink(path.join(P.frames, f), () => {});
 const TOKEN = newToken();
 const DPR = systemDpr(cfg);
+/** A JPEG's pixel size, from its start-of-frame marker; null if there is none. */
+function jpegSize(bytes) {
+  for (let i = 2; i + 9 < bytes.length && bytes[i] === 0xff;) {
+    const marker = bytes[i + 1];
+    if (marker >= 0xc0 && marker <= 0xc3) return { w: bytes.readUInt16BE(i + 7), h: bytes.readUInt16BE(i + 5) };
+    i += 2 + bytes.readUInt16BE(i + 2);
+  }
+  return null;
+}
 let ready = false, quitting = false;
 
 // ---------- servers first: a second engine finds the ports taken and leaves ----------
@@ -84,7 +93,10 @@ function ensureChrome() {
         `--user-data-dir=${cfg.profile}`, "--no-first-run", "--no-default-browser-check", "--disable-sync",
         // A page on screen in Herdr must never be throttled as "in the background" (Puppeteer sets these too).
         "--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding", "--disable-background-timer-throttling",
-        "--disable-features=Translate,MediaRouter,CalculateNativeWinOcclusion", ...(Array.isArray(cfg.chromeArgs) ? cfg.chromeArgs.map(String) : []), "about:blank"],
+        "--disable-features=Translate,MediaRouter,CalculateNativeWinOcclusion",
+        // The screencast ignores the emulated device scale (Emulation.setDeviceMetricsOverride) and streams
+        // 1x frames; only a real one makes them as sharp as the screenshot that replaces them once still.
+        `--force-device-scale-factor=${DPR}`, ...(Array.isArray(cfg.chromeArgs) ? cfg.chromeArgs.map(String) : []), "about:blank"],
         { detached: true, stdio: "ignore", windowsHide: true });
       let exited = false;
       chrome.on("exit", () => { exited = true; });
@@ -433,8 +445,9 @@ class View {
     if (this.closed) return;
     // Behind already: skip this frame rather than queue it (the settled sharp frame still comes).
     if (!hq && this.sock.writableLength > 256e3) return; // the view is behind: drop this frame
-    const name = `v${this.vid}-${this.n++}.jpg`;
-    fs.writeFileSync(path.join(P.frames, name), Buffer.from(b64, "base64"));
+    const name = `v${this.vid}-${this.n++}.jpg`, bytes = Buffer.from(b64, "base64");
+    if (w == null) { const px = jpegSize(bytes); w = px ? px.w / DPR : this.size.w; h = px ? px.h / DPR : this.size.h; }
+    fs.writeFileSync(path.join(P.frames, name), bytes);
     // image() loads files asynchronously; the mod keeps a few drawn frames under the newest, so keep them on disk too.
     this.files.push(name); while (this.files.length > 12) fs.unlink(path.join(P.frames, this.files.shift()), () => {});
     this.lastFrameAt = Date.now();
@@ -448,7 +461,10 @@ class View {
       if (p.data === this.lastData) return; // identical frame: nothing to draw
       this.lastData = p.data; const seq = ++this.seq;
       this.countFrame();
-      this.writeFrame(p.data, p.metadata.deviceWidth, p.metadata.deviceHeight, false);
+      // Drawn at its own pixels over the display scale, not metadata.deviceWidth/Height: right after a
+      // screenshot Chrome reports some frames' size in device pixels, and such a frame showed the page at
+      // twice its size. Not at the view's size either: the first frame after attaching can be shorter.
+      this.writeFrame(p.data, null, null, false);
       this.settle(seq);
     } else if (m.method === "Page.frameNavigated" && !p.frame.parentId) this.emit({ t: "nav", url: p.frame.url });
     else if (m.method === "Page.loadEventFired") { this.emit({ t: "loaded" }); this.title(); this.settle(this.seq); }

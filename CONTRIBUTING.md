@@ -94,6 +94,7 @@ WEBTAB_DEBUG=1 node mods/webtab/node/webtabd.mjs   # the engine in the foregroun
 | File | Covers | Needs |
 |---|---|---|
 | `test/engine.test.mjs` | The engine end to end: frames, input, tabs, dialogs, observe-only, the console strip, agents, recovery, security of the socket and HTTP API | Chrome |
+| `test/frames.test.mjs` | Frames at display scale 2: drawn at the right size, 2x pixels, none from a still page | Chrome |
 | `test/install.test.mjs` | Install, re-install, uninstall against fake Herdr and home folders, byte-for-byte restore, Guard hook registration | — |
 | `test/mcp.test.mjs` | An agent's MCP server starting the engine and driving the browser | Chrome, network (or `WEBTAB_MCP_DIR`) |
 | `test/guard.test.mjs` | Every Guard rule: what it catches and the near-misses it must leave alone; rule config; redaction; speed | — |

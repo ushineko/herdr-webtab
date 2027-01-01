@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Fix: on a high-resolution display the page flickered. Chrome's screencast ignores the emulated device
+  scale, so stream frames were 1x (blurry) and swapped with the 2x screenshot taken once the page was
+  still. Chromium now starts with a real device scale (`--force-device-scale-factor`), so every frame
+  is 2x. Found on macOS (Retina); `test/frames.test.mjs` runs its engine at scale 2.
+- Fix: the page jumped to twice its size for about 60 ms now and then. Right after a screenshot, Chrome
+  reports some screencast frames' size in device pixels, and the engine drew them at that size. A frame
+  is now drawn at its own pixels over the display scale, read from the JPEG. (Herdr's `image()` was
+  checked on its own: swapped 1x and 2x files always draw at the size asked.)
+- Docs: Vivaldi doesn't work as the browser: headless, it still draws its own interface inside the
+  window, so the page gets a small crop of it.
+
 - **Guard** ([docs/guard.md](docs/guard.md)), our take on StructuPath's herdr-guard for the desktop
   app: a `PreToolUse` hook for Claude Code (Bash, PowerShell) and Codex (Bash) that blocks commands
   that can't be undone and asks first about risky ones; a watcher that flags risky commands typed into

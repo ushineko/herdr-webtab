@@ -55,6 +55,22 @@ browser twice. The test now writes random ports before every install, and
 | when the browser dies, the engine relaunches it and the view comes back | Chromium crashes or gets closed; the tab must recover by itself. |
 | `--stop` ends the engine and its browser | Uninstall and upgrades depend on it. |
 
+### Frames at display scale 2 (`test/frames.test.mjs`)
+
+Its own engine at display scale 2, because the shared one above runs at 1, where none of this shows.
+Found on macOS (Retina) in Herdr, where a still Wikipedia page flickered and now and then jumped to
+twice its size; a screen recording and the frame files showed why.
+
+| Test | Why |
+|---|---|
+| every frame is drawn at its pixels over the display scale | Right after a screenshot Chrome reports some screencast frames' size in device pixels; drawn at that size, the page showed at twice its size for ~60 ms. The first frame after attaching can be shorter than the view, so the view's size is wrong too. |
+| at display scale 2, the page's frames fill the view with twice its pixels | The screencast ignores `Emulation.setDeviceMetricsOverride`'s scale; without `--force-device-scale-factor` stream frames were 1x and swapped with the 2x screenshot. |
+| a still page stops sending frames once it has settled | A guard: the settle screenshot must not start a new round of frames. It passed before the fixes too. |
+
+Herdr's `image()` was ruled out first with a throwaway mod that swapped 800x500 and 1600x1000 files
+the way the web tab does (a new file each time, the new one loading underneath, moved to the top after
+35 ms): over 600 recorded screen frames, every picture was drawn at the size asked.
+
 ### Installer (`test/install.test.mjs`)
 
 Runs `install.mjs` and `uninstall.mjs` against a **fake** Herdr app folder and a **fake** home folder,
