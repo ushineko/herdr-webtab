@@ -100,11 +100,17 @@ The installer registers the MCP server `webtab` and explains the rest to agents 
   browser instead. Exit codes: 0 shown, 3 they said no, 4 no answer.
 - **An agent's own page, for the person to look at later:** `webtab-open --background <url>` (or
   `--background --target <CDP target id>`): a web tab behind the current one, no question.
-- **Logins:** the installer sets `BROWSER` to `webtab-open` for Claude Code, so a CLI that opens a
-  login page (`gh auth login --web`, `gcloud auth login`) goes through the question and the web tab.
-  A `BROWSER` you set yourself is left alone.
-- **A Claude Code skill,** `~/.claude/skills/webtab`, tells agents all this: use the web tab for pages,
-  dev servers, debugging and logins; the person types every password and code.
+- **Logins:** the installer sets `BROWSER` to `webtab-open` for Claude Code (`~/.claude/settings.json`)
+  and Codex (`[shell_environment_policy]` in `~/.codex/config.toml`), so a CLI that opens a login page
+  (`gh auth login --web`, `gcloud auth login`) goes through the question and the web tab. OpenCode and
+  Antigravity have no such setting; the skill tells their agents to set `BROWSER` on the command. A
+  `BROWSER` or `[shell_environment_policy]` of your own is left alone.
+- **The MCP server** is registered with Claude Code, Codex, OpenCode (`opencode mcp add --global`),
+  Antigravity (`agy mcp add`) and pi, whichever are installed.
+- **A `webtab` skill** (the Agent Skills format) tells agents all this: use the web tab for pages, dev
+  servers, debugging and logins; pass `--as <their name>`; the person types every password and code.
+  It goes in `~/.claude/skills/webtab` for Claude Code and in `~/.agents/skills/webtab`, which Codex,
+  Antigravity and OpenCode read.
 - List tabs with `curl -s http://127.0.0.1:9441/status`.
 - **Say who you are:** `curl -s -X POST "http://127.0.0.1:9441/claim?name=Claude%20Code"`. After that,
   the badge names you instead of "An agent".

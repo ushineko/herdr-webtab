@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Other agents:** the `webtab` skill also goes in `~/.agents/skills` (Codex, Antigravity, OpenCode
+  read it) and no longer speaks only to Claude Code; agents name themselves with `--as`. The MCP
+  server is registered with OpenCode and Antigravity too (their CLIs; uninstall takes only our entry
+  out of OpenCode's `opencode.json`, which has no remove command). `BROWSER` is set for Codex through
+  a marked `[shell_environment_policy]` table, unless `config.toml` has one of its own.
 - **`webtab-open`**: agents show the person a page in a web tab after asking. Herdr shows "Open a
   web page?" (who asks, the site, the full URL); on Open a web tab opens and Herdr switches to it
   (`switchOnOpen`, default on). `--background` opens an agent's own page behind the current tab with

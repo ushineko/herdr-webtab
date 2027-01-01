@@ -232,20 +232,56 @@ if (!has("--no-agents")) {
       registered.push("pi (needs pi-mcp-adapter)");
     }
   }
+  // OpenCode: its CLI writes the global config. It has no "mcp remove", so our entry comes out of the
+  // file first (a second add may not replace it), and uninstall takes it out the same way.
+  const opencode = cli("opencode");
+  if (opencode) {
+    const ocFile = path.join(USER_HOME, ".config", "opencode", "opencode.json");
+    const oc = C.readJson(ocFile, null);
+    if (oc && C.removeOpenCodeMcp(oc)) fs.writeFileSync(ocFile, JSON.stringify(oc, null, 2) + "\n");
+    try { run(opencode, ["mcp", "add", "--global", "webtab", "--", ...launch]); registered.push("OpenCode"); }
+    catch (e) { warn(`OpenCode: ${firstLine(e)}`); }
+  }
+  // Antigravity (agy): add replaces an entry of the same name.
+  const agy = cli("agy");
+  if (agy) {
+    try { run(agy, ["mcp", "add", "webtab", "--", ...launch]); registered.push("Antigravity"); }
+    catch (e) { warn(`Antigravity: ${firstLine(e)}`); }
+  }
   say(`MCP server "webtab": ${registered.length ? registered.join(", ") : "no Claude Code, Codex or pi found"}`);
+
+  // The webtab skill: Claude Code reads ~/.claude/skills; Codex, Antigravity and OpenCode read the shared
+  // ~/.agents/skills (the Agent Skills standard), so it goes there too when one of them is here.
+  function installSkill(skillsDir) {
+    const skillFile = path.join(skillsDir, "webtab", "SKILL.md");
+    const cur = fs.existsSync(skillFile) ? fs.readFileSync(skillFile, "utf8") : null;
+    if (cur !== null && !cur.includes(SKILL_MARK)) { warn(`skill: ${C.fwd(skillFile)} isn't ours; left alone`); return; }
+    const skill = fs.readFileSync(path.join(REPO, "skills", "webtab", "SKILL.md"), "utf8").replace(/\{\{(\w+)\}\}/g, (_, k) => String({ ...cfg, open: OPEN }[k] ?? ""));
+    fs.mkdirSync(path.dirname(skillFile), { recursive: true });
+    fs.writeFileSync(skillFile, skill);
+    say(`skill: ${C.fwd(skillFile)}`);
+  }
+  const others = [cli("codex"), cli("agy"), cli("opencode")].some(Boolean) ||
+    [".agents", ".codex", ".gemini", path.join(".config", "opencode")].some((d) => fs.existsSync(path.join(USER_HOME, d)));
+  if (others) installSkill(path.join(USER_HOME, ".agents", "skills"));
+
+  // Codex: BROWSER for the commands it runs ([shell_environment_policy] set), in a marked table.
+  if (codex || fs.existsSync(codexDir)) {
+    const cur = fs.existsSync(codexToml) ? fs.readFileSync(codexToml, "utf8") : "";
+    const r = C.addCodexBrowser(cur, OPEN);
+    if (r.theirs) warn(`BROWSER: ~/.codex/config.toml has a [shell_environment_policy] of its own; add  set = { BROWSER = ${JSON.stringify(OPEN)} }  there to send Codex's login pages to the web tab`);
+    else if (r.changed) {
+      if (fs.existsSync(codexToml) && !fs.existsSync(codexToml + ".before-webtab")) fs.copyFileSync(codexToml, codexToml + ".before-webtab");
+      fs.mkdirSync(codexDir, { recursive: true });
+      fs.writeFileSync(codexToml, r.text);
+      say("BROWSER: set for Codex ([shell_environment_policy] in config.toml)");
+    }
+  }
 
   // Claude Code: the webtab skill, and BROWSER so CLIs that open a login page go through the opener.
   const claudeDir = path.join(USER_HOME, ".claude");
   if (claude || fs.existsSync(claudeDir)) {
-    const skillFile = path.join(claudeDir, "skills", "webtab", "SKILL.md");
-    const cur = fs.existsSync(skillFile) ? fs.readFileSync(skillFile, "utf8") : null;
-    if (cur !== null && !cur.includes(SKILL_MARK)) warn(`skill: ${C.fwd(skillFile)} isn't ours; left alone`);
-    else {
-      const skill = fs.readFileSync(path.join(REPO, "skills", "webtab", "SKILL.md"), "utf8").replace(/\{\{(\w+)\}\}/g, (_, k) => String({ ...cfg, open: OPEN }[k] ?? ""));
-      fs.mkdirSync(path.dirname(skillFile), { recursive: true });
-      fs.writeFileSync(skillFile, skill);
-      say(`skill: ${C.fwd(skillFile)}`);
-    }
+    installSkill(path.join(claudeDir, "skills"));
     const sf = path.join(claudeDir, "settings.json");
     const settings = fs.existsSync(sf) ? C.readJson(sf, null) : {};
     if (settings === null || typeof settings !== "object" || Array.isArray(settings)) warn(`BROWSER: ${C.fwd(sf)} isn't valid JSON; skipped`);

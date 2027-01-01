@@ -300,3 +300,33 @@ export function removeBrowserEnv(settings) {
   if (!Object.keys(settings.env).length) delete settings.env;
   return true;
 }
+
+// ---------- other agents: Codex's BROWSER, OpenCode's MCP entry ----------
+const CODEX_BROWSER = /\n*# herdr-webtab:browser:start[\s\S]*?# herdr-webtab:browser:end\n?/g;
+/**
+ * Codex sets environment variables for the commands it runs with [shell_environment_policy] set.
+ * Appends a marked table, unless the person has a [shell_environment_policy] of their own (a TOML
+ * table can't be declared twice, and theirs isn't ours to rewrite).
+ */
+export function addCodexBrowser(toml, launcher) {
+  const base = String(toml || "").replace(CODEX_BROWSER, "\n");
+  if (/^\s*\[shell_environment_policy\]/m.test(base)) return { text: toml, changed: false, theirs: true };
+  const block = `# herdr-webtab:browser:start\n[shell_environment_policy]\nset = { BROWSER = ${JSON.stringify(launcher)} }\n# herdr-webtab:browser:end\n`;
+  const text = (base.trimEnd() ? base.trimEnd() + "\n\n" : "") + block;
+  return { text, changed: text !== toml };
+}
+export function removeCodexBrowser(toml) {
+  const t = String(toml || "");
+  const u = t.replace(CODEX_BROWSER, "\n");
+  return u === t ? { text: t, changed: false } : { text: u.trimEnd() + "\n", changed: true };
+}
+/** Takes the webtab server out of an OpenCode config object (V2 keeps servers under mcp.servers). */
+export function removeOpenCodeMcp(config) {
+  let changed = false;
+  for (const holder of [config?.mcp?.servers, config?.mcp]) {
+    if (holder && typeof holder === "object" && holder.webtab) { delete holder.webtab; changed = true; }
+  }
+  if (changed && config.mcp?.servers && !Object.keys(config.mcp.servers).length) delete config.mcp.servers;
+  if (changed && config.mcp && !Object.keys(config.mcp).length) delete config.mcp;
+  return changed;
+}

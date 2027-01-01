@@ -85,6 +85,8 @@ Dry runs only (`WEBTAB_OPEN_DRY_RUN=1`): nothing opens a browser or a dialog.
 | the queue the dialog reads keeps order and drops requests that are gone | A mod can't list a folder; the queue is how the dialog finds requests. |
 | BROWSER in Claude Code: set when free or ours, never over the person's own | Installing must not take over a browser someone chose. |
 | the launcher runs this node on the installed opener | `BROWSER` names one program. |
+| Codex: BROWSER in a marked [shell_environment_policy], never over one of the person's own | A TOML table can't be declared twice; theirs isn't ours to rewrite. |
+| OpenCode: only our MCP entry comes out, and empty holders with it | OpenCode's CLI has no remove; uninstall edits its config. |
 
 The dialog itself (`mods/webtab-ask`) was checked in Herdr on macOS: it shows, Open opens the tab and
 switches to it, and running out of time closes it and `webtab-open` exits 4. A first version closed
@@ -106,6 +108,7 @@ with `--skip-mcp-download --no-start`, so no real agent CLI or config is touched
 | (within the tests above) Guard's hook | Install adds Guard's `PreToolUse` entry **beside** the person's own Claude Code hooks (theirs untouched, a backup kept) and in Codex's `hooks.json`; the installed hook really runs from its new place and denies `gh repo delete`; a re-install leaves exactly one Guard entry; uninstall restores `settings.json` byte for byte. |
 | --no-guard installs no hook and no rules | Opting out must leave agent configs alone and keep Guard out of the agent note. |
 | a BROWSER the person set for Claude Code stays, through install and uninstall | Theirs is never taken over or taken away. |
+| install and uninstall register the MCP server through each agent's CLI | Fake `claude`, `codex`, `opencode` and `agy` log their arguments, on a PATH holding nothing else, so no real agent config is touched. Checked failing with the agy registration turned off. |
 | install records the node on PATH when it is this node, not its versioned folder | Homebrew's node lives in a versioned folder that `brew upgrade` deletes. |
 
 ### MCP (`test/mcp.test.mjs`)

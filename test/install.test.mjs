@@ -95,9 +95,11 @@ test("install puts every piece in place", () => {
   assert.equal(claude.env.BROWSER, launcher);
   const skill = read(USER, ".claude/skills/webtab/SKILL.md");
   assert.match(skill, /^---\nname: webtab\n/);
-  assert.ok(skill.includes(`"${launcher}" https://`), "the skill names the installed launcher");
+  assert.ok(skill.includes(`"${launcher}" --as "<your name>" https://`), "the skill names the installed launcher");
+  assert.equal(read(USER, ".agents/skills/webtab/SKILL.md"), skill, "and the same skill for Codex, Antigravity and OpenCode");
+  assert.match(read(USER, ".codex/config.toml"), /# herdr-webtab:browser:start\n\[shell_environment_policy\]\nset = \{ BROWSER = ".+webtab-open(\.cmd)?" \}/);
   assert.doesNotMatch(skill, /\{\{\w+\}\}/);
-  assert.ok(notes.includes(`"${launcher}" <url>`), "so does the agent note");
+  assert.ok(notes.includes(`"${launcher}" --as "<your name>" <url>`), "so does the agent note");
   const codexHooks = JSON.parse(read(USER, ".codex/hooks.json"));
   assert.equal(codexHooks.hooks.PreToolUse.length, 1);
   assert.equal(codexHooks.hooks.PreToolUse[0].matcher, "Bash");
@@ -139,6 +141,7 @@ test("uninstall puts everything back the way it was", () => {
   assert.match(out, /done\./);
   for (const m of ["webtab", "webtab-new", "webtab-ask", "webtab-guard", "new-menu-web"]) assert.ok(!exists(APP, "mods", m), m);
   assert.ok(!exists(USER, ".claude/skills/webtab"), "the skill is removed");
+  assert.ok(!exists(USER, ".agents/skills/webtab"), "from both places");
   assert.ok(!exists(APP, "data/webtab/bin"), "the launcher is removed");
   assert.equal(read(APP, "mods/my-tabs/main.js"), TABBAR);
   assert.ok(!exists(APP, "mods/my-tabs/main.js.before-webtab"));
@@ -206,4 +209,37 @@ test("a BROWSER the person set for Claude Code stays, through install and uninst
   assert.ok(exists(USER, ".claude/skills/webtab/SKILL.md"), "the skill still goes in");
   sh("uninstall.mjs", "--purge");
   assert.deepEqual(JSON.parse(read(USER, ".claude/settings.json")), mine);
+});
+
+// The agents' own CLIs, as the installer really calls them: fakes that log their arguments, on a PATH
+// holding nothing else, so no real agent's config can be touched.
+test("install and uninstall register the MCP server through each agent's CLI", { skip: process.platform === "win32" && "fake CLIs are sh scripts" }, async () => {
+  fs.mkdirSync(path.join(APP, "data/webtab"), { recursive: true });
+  fs.writeFileSync(path.join(APP, "data/webtab/config.json"), JSON.stringify({ port: await freePort(), httpPort: await freePort(), cdpPort: await freePort() }));
+  const bin = path.join(T, "fakebin"), log = path.join(T, "cli.log");
+  fs.rmSync(bin, { recursive: true, force: true }); fs.mkdirSync(bin, { recursive: true }); fs.rmSync(log, { force: true });
+  fs.symlinkSync(process.execPath, path.join(bin, "node"));
+  for (const name of ["claude", "codex", "opencode", "agy"]) {
+    fs.writeFileSync(path.join(bin, name), `#!/bin/sh\necho "${name} $*" >> "${log}"\n`, { mode: 0o755 });
+  }
+  // OpenCode's config as its CLI would leave it after an earlier install, beside the person's own entries
+  const ocFile = path.join(USER, ".config/opencode/opencode.json");
+  fs.mkdirSync(path.dirname(ocFile), { recursive: true });
+  const OC = { provider: { local: { name: "mine" } }, mcp: { servers: { other: { type: "local", command: ["other"] } } } };
+  fs.writeFileSync(ocFile, JSON.stringify({ ...OC, mcp: { servers: { ...OC.mcp.servers, webtab: { type: "local", command: ["old"] } } } }, null, 2));
+  const cliEnv = { ...env, PATH: bin, WEBTAB_NO_AGENT_CLI: "" };
+  execFileSync(process.execPath, [path.join(REPO, "install.mjs"), "--no-guard", "--skip-mcp-download", "--no-start"], { env: cliEnv, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  const calls = read(log).trim().split("\n");
+  const mcp = `-- ${path.join(bin, "node")} ${path.join(APP, "mods/webtab/node/mcp.mjs")}`.replace(/\\/g, "/");
+  assert.ok(calls.includes(`claude mcp add --scope user webtab ${mcp}`), calls.join("\n"));
+  assert.ok(calls.includes(`codex mcp add webtab ${mcp}`), calls.join("\n"));
+  assert.ok(calls.includes(`opencode mcp add --global webtab ${mcp}`), calls.join("\n"));
+  assert.ok(calls.includes(`agy mcp add webtab ${mcp}`), calls.join("\n"));
+  assert.deepEqual(JSON.parse(read(ocFile)), OC, "the old webtab entry came out before the add; the person's stay");
+  fs.writeFileSync(ocFile, JSON.stringify({ ...OC, mcp: { servers: { ...OC.mcp.servers, webtab: { type: "local", command: ["x"] } } } }, null, 2));
+  execFileSync(process.execPath, [path.join(REPO, "uninstall.mjs"), "--purge"], { env: cliEnv, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  const after = read(log).trim().split("\n").slice(calls.length);
+  assert.ok(after.includes("agy mcp remove webtab"), after.join("\n"));
+  assert.ok(after.includes("claude mcp remove --scope user webtab"), after.join("\n"));
+  assert.deepEqual(JSON.parse(read(ocFile)), OC, "uninstall takes only our OpenCode entry out");
 });

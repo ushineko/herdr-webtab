@@ -7,7 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { checkUrl, systemOpener, route, whoIsAsking, updateQueue, parseArgs } from "../mods/webtab/node/open.mjs";
-import { setBrowserEnv, removeBrowserEnv, launcherFiles } from "../mods/webtab/node/common.mjs";
+import { setBrowserEnv, removeBrowserEnv, launcherFiles, addCodexBrowser, removeCodexBrowser, removeOpenCodeMcp } from "../mods/webtab/node/common.mjs";
 
 const OPEN = path.resolve("mods/webtab/node/open.mjs");
 function cli(args, env = {}) {
@@ -112,4 +112,35 @@ test("the launcher runs this node on the installed opener", () => {
   const [cmd] = launcherFiles("C:/h/app", "C:/node/node.exe", "win32");
   assert.match(cmd.file, /webtab-open\.cmd$/);
   assert.match(cmd.text, /^@"C:\/node\/node\.exe" ".*open\.mjs" %\*\r\n$/);
+});
+
+test("Codex: BROWSER in a marked [shell_environment_policy], never over one of the person's own", () => {
+  const L = "/h/app/data/webtab/bin/webtab-open";
+  const mine = 'model = "gpt-x"\n\n[mcp_servers.other]\ncommand = "other"\n';
+  const a = addCodexBrowser(mine, L);
+  assert.equal(a.changed, true);
+  assert.ok(a.text.startsWith(mine.trimEnd()));
+  assert.match(a.text, /# herdr-webtab:browser:start\n\[shell_environment_policy\]\nset = \{ BROWSER = "\/h\/app\/data\/webtab\/bin\/webtab-open" \}\n# herdr-webtab:browser:end\n$/);
+  assert.equal(addCodexBrowser(a.text, L).changed, false, "again: nothing changes");
+  assert.equal((addCodexBrowser(a.text, "/new/data/webtab/bin/webtab-open").text.match(/shell_environment_policy/g) || []).length, 1, "a new path replaces ours, one table");
+  const back = removeCodexBrowser(a.text);
+  assert.equal(back.changed, true);
+  assert.equal(back.text, mine);
+  const theirs = mine + '\n[shell_environment_policy]\ninherit = "core"\n';
+  assert.deepEqual(addCodexBrowser(theirs, L), { text: theirs, changed: false, theirs: true });
+  assert.equal(removeCodexBrowser(theirs).changed, false);
+  assert.equal(addCodexBrowser("", L).text.startsWith("# herdr-webtab:browser:start"), true);
+});
+
+test("OpenCode: only our MCP entry comes out, and empty holders with it", () => {
+  const c = { provider: { x: 1 }, mcp: { servers: { webtab: { type: "local" }, other: { type: "local" } } } };
+  assert.equal(removeOpenCodeMcp(c), true);
+  assert.deepEqual(c, { provider: { x: 1 }, mcp: { servers: { other: { type: "local" } } } });
+  const only = { mcp: { servers: { webtab: {} } } };
+  removeOpenCodeMcp(only);
+  assert.deepEqual(only, {});
+  const v1 = { mcp: { webtab: { type: "local" } } }; // before V2, servers sat right under mcp
+  assert.equal(removeOpenCodeMcp(v1), true);
+  assert.deepEqual(v1, {});
+  assert.equal(removeOpenCodeMcp({ mcp: { servers: { other: {} } } }), false);
 });

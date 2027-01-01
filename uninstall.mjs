@@ -89,7 +89,15 @@ if (fs.existsSync(codexToml)) {
   const u = t.replace(/\n*# herdr-webtab:start[\s\S]*?# herdr-webtab:end\n?/g, "\n");
   if (u !== t) { fs.writeFileSync(codexToml, u.trimEnd() + "\n"); say("Codex: webtab block removed from config.toml"); }
 }
+const ct = quiet(() => fs.readFileSync(codexToml, "utf8"));
+if (ct !== undefined) { const r = C.removeCodexBrowser(ct); if (r.changed) { fs.writeFileSync(codexToml, r.text); say("Codex: BROWSER removed from config.toml"); } }
 fs.rmSync(codexToml + ".before-webtab", { force: true });
+// OpenCode (no "mcp remove" in its CLI: our entry comes out of its config) and Antigravity
+const ocFile = path.join(USER_HOME, ".config", "opencode", "opencode.json");
+const oc = C.readJson(ocFile, null);
+if (oc && typeof oc === "object" && C.removeOpenCodeMcp(oc)) { fs.writeFileSync(ocFile, JSON.stringify(oc, null, 2) + "\n"); say("OpenCode: webtab MCP server removed"); }
+const agy = cli("agy");
+if (agy && quiet(() => run(agy, ["mcp", "remove", "webtab"])) !== undefined) say("Antigravity: webtab MCP server removed");
 const piMcp = path.join(USER_HOME, ".pi", "agent", "mcp.json");
 const pj = C.readJson(piMcp, null);
 if (pj?.mcpServers?.webtab) { delete pj.mcpServers.webtab; fs.writeFileSync(piMcp, JSON.stringify(pj, null, 2) + "\n"); say("pi: webtab MCP server removed"); }
@@ -108,8 +116,9 @@ const claudeSettings = path.join(USER_HOME, ".claude", "settings.json");
 const cs = C.readJson(claudeSettings, null);
 if (cs && typeof cs === "object" && C.removeBrowserEnv(cs)) { fs.writeFileSync(claudeSettings, JSON.stringify(cs, null, 2) + "\n"); say("Claude Code: BROWSER removed"); }
 fs.rmSync(claudeSettings + ".before-webtab", { force: true });
-const skillDir = path.join(USER_HOME, ".claude", "skills", "webtab");
-if (quiet(() => fs.readFileSync(path.join(skillDir, "SKILL.md"), "utf8"))?.includes("Installed by herdr-webtab's install.mjs")) { fs.rmSync(skillDir, { recursive: true, force: true }); say("Claude Code: webtab skill removed"); }
+for (const skillDir of [path.join(USER_HOME, ".claude", "skills", "webtab"), path.join(USER_HOME, ".agents", "skills", "webtab")]) {
+  if (quiet(() => fs.readFileSync(path.join(skillDir, "SKILL.md"), "utf8"))?.includes("Installed by herdr-webtab's install.mjs")) { fs.rmSync(skillDir, { recursive: true, force: true }); say(`webtab skill removed (${C.fwd(skillDir)})`); }
+}
 fs.rmSync(P.bin, { recursive: true, force: true });
 
 // login item
