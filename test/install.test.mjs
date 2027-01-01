@@ -67,7 +67,7 @@ test("install puts every piece in place", () => {
   assert.equal(keys.global["ctrl-shift-t"], "tab.new");
   assert.deepEqual(Object.values(keys.global).find((v) => v.args?.name === "webtab-new"), { command: "mod.open", args: { name: "webtab-new" } });
   const cfg = JSON.parse(read(APP, "data/webtab/config.json"));
-  assert.equal(cfg.node, process.execPath.replace(/\\/g, "/"));
+  assert.equal(fs.realpathSync(cfg.node), fs.realpathSync(process.execPath)); // this node, maybe through a PATH link
   const notes = read(APP, "AGENTS.local.md");
   assert.ok(notes.startsWith(NOTES.trimEnd()));
   assert.match(notes, new RegExp(`127\\.0\\.0\\.1:${cfg.cdpPort}`));
@@ -159,5 +159,23 @@ test("--no-guard installs no hook and no rules, and says nothing about Guard to 
   assert.deepEqual(JSON.parse(read(USER, ".claude/settings.json")), CLAUDE);
   assert.ok(!exists(USER, ".codex/hooks.json"));
   assert.doesNotMatch(read(APP, "AGENTS.local.md"), /Guard|\{\{/);
+  sh("uninstall.mjs", "--purge");
+});
+
+// Homebrew's node is /opt/homebrew/Cellar/node/<version>/bin/node, and a brew upgrade deletes that
+// folder: recording it left the web tab, the MCP server and the autostart entry pointing at nothing.
+// The node on PATH (Homebrew's /opt/homebrew/bin/node, a link that follows upgrades) is kept instead.
+test("install records the node on PATH when it is this node, not its versioned folder", { skip: process.platform === "win32" && "needs a symlink" }, async () => {
+  fs.mkdirSync(path.join(APP, "data/webtab"), { recursive: true });
+  fs.writeFileSync(path.join(APP, "data/webtab/config.json"), JSON.stringify({ port: await freePort(), httpPort: await freePort(), cdpPort: await freePort() }));
+  const bin = path.join(T, "bin"), link = path.join(bin, "node");
+  fs.mkdirSync(bin, { recursive: true });
+  fs.symlinkSync(process.execPath, link);
+  const out = execFileSync(process.execPath, [path.join(REPO, "install.mjs"), "--no-guard", "--skip-mcp-download", "--no-start", "--autostart"],
+    { env: { ...env, PATH: bin + path.delimiter + env.PATH }, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  assert.match(out, /done\./);
+  assert.equal(JSON.parse(read(APP, "data/webtab/config.json")).node, link);
+  const auto = process.platform === "darwin" ? "Library/LaunchAgents/dev.herdr.webtab.plist" : ".config/autostart/herdr-webtab.desktop";
+  assert.ok(read(USER, auto).includes(link), "the autostart entry starts the engine with the PATH link");
   sh("uninstall.mjs", "--purge");
 });

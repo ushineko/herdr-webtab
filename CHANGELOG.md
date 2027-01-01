@@ -10,6 +10,8 @@
   reports some screencast frames' size in device pixels, and the engine drew them at that size. A frame
   is now drawn at its own pixels over the display scale, read from the JPEG. (Herdr's `image()` was
   checked on its own: swapped 1x and 2x files always draw at the size asked.)
+- Fix: the installer recorded Homebrew's versioned node (`/opt/homebrew/Cellar/node/<version>/bin/node`),
+  which a `brew upgrade` deletes. It now records the node on `PATH` when that is the same program.
 - Docs: Vivaldi doesn't work as the browser: headless, it still draws its own interface inside the
   window, so the page gets a small crop of it.
 

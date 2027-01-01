@@ -32,6 +32,16 @@ const GUARD_NOTE = `- **Guard** checks every shell command you run here before i
   scripts from the internet). When Guard blocks a command, don't try another way around it: tell the
   person what you wanted to run and why. Rules: \`{{rules}}\`.`;
 
+// The node that agents, the web tab and autostart run. Homebrew's is /opt/homebrew/Cellar/node/<version>/bin/node,
+// and a brew upgrade deletes that folder; the node on PATH (/opt/homebrew/bin/node, a link that follows
+// upgrades) is recorded instead when it is this same program.
+function stableNode() {
+  const found = C.which("node");
+  try { if (found && fs.realpathSync(found) === fs.realpathSync(process.execPath)) return found; } catch {}
+  return process.execPath;
+}
+const NODE = C.fwd(stableNode());
+
 const [major] = process.versions.node.split(".").map(Number);
 if (major < 22) { console.error(`herdr-webtab needs Node 22 or newer (this is ${process.version}).`); process.exit(1); }
 
@@ -45,7 +55,7 @@ const NO_CLI = process.env.WEBTAB_NO_AGENT_CLI === "1"; // tests: never touch th
 console.log(`herdr-webtab ${C.VERSION}: installing into ${C.fwd(HOME)}`);
 
 // ---------- 1. config ----------
-const patch = { node: C.fwd(process.execPath) };
+const patch = { node: NODE };
 if (val("--chrome")) patch.chrome = C.fwd(path.resolve(val("--chrome")));
 if (val("--profile")) patch.profile = C.fwd(path.resolve(val("--profile")));
 C.saveConfig(HOME, patch);
@@ -168,7 +178,7 @@ if (!has("--no-agents")) {
     try { run(npmBin(), ["install", "--prefix", P.mcp, "--no-audit", "--no-fund", "--loglevel", "error", `${C.MCP_PACKAGE}@${C.MCP_VERSION}`]); }
     catch (e) { warn(`couldn't download it (${firstLine(e)}); agents will use npx instead`); }
   }
-  const launch = [C.fwd(process.execPath), MCP_LAUNCHER];
+  const launch = [NODE, MCP_LAUNCHER];
 
   // Claude Code (user scope: every project)
   const claude = cli("claude");
@@ -234,7 +244,7 @@ const guarded = [];
 if (GUARD) {
   say(`guard rules: ${C.fwd(G.seedGuardConfig(HOME))}`);
   const hookFile = C.fwd(path.join(HOME, "mods", "webtab", "node", "guard-hook.mjs"));
-  const hookCmd = (agent) => `"${C.fwd(process.execPath)}" "${hookFile}" --agent ${agent}`;
+  const hookCmd = (agent) => `"${NODE}" "${hookFile}" --agent ${agent}`;
   // A settings file we can't read is left alone: never overwrite what we don't understand.
   const editJson = (file, fn) => {
     const j = fs.existsSync(file) ? C.readJson(file, null) : {};
@@ -264,7 +274,7 @@ if (GUARD) {
 }
 
 // ---------- 7. optional: start at login ----------
-const node = C.fwd(process.execPath), engine = C.fwd(path.join(HOME, "mods", "webtab", "node", "webtabd.mjs"));
+const node = NODE, engine = C.fwd(path.join(HOME, "mods", "webtab", "node", "webtabd.mjs"));
 if (has("--autostart")) {
   const f = C.autostartFile();
   fs.mkdirSync(path.dirname(f), { recursive: true });

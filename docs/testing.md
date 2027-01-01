@@ -85,6 +85,7 @@ with `--skip-mcp-download --no-start`, so no real agent CLI or config is touched
 | install refuses a missing Herdr app home with a clear message | The most likely first-run mistake. |
 | (within the tests above) Guard's hook | Install adds Guard's `PreToolUse` entry **beside** the person's own Claude Code hooks (theirs untouched, a backup kept) and in Codex's `hooks.json`; the installed hook really runs from its new place and denies `gh repo delete`; a re-install leaves exactly one Guard entry; uninstall restores `settings.json` byte for byte. |
 | --no-guard installs no hook and no rules | Opting out must leave agent configs alone and keep Guard out of the agent note. |
+| install records the node on PATH when it is this node, not its versioned folder | Homebrew's node lives in a versioned folder that `brew upgrade` deletes. |
 
 ### MCP (`test/mcp.test.mjs`)
 
