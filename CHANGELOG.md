@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Fix: a web tab the question ("Open a web page?") opened didn't get the keyboard: typing did nothing
+  until the person clicked outside the tab and back. The dialog opened the tab and then closed, and
+  closing a dialog hands the keyboard back to what it covered (the tab behind). It now closes first,
+  then opens the tab. Found signing in to GitLab (glab auth login --web) through the web tab.
 - **Other agents:** the `webtab` skill also goes in `~/.agents/skills` (Codex, Antigravity, OpenCode
   read it) and no longer speaks only to Claude Code; agents name themselves with `--as`. The MCP
   server is registered with OpenCode and Antigravity too (their CLIs; uninstall takes only our entry

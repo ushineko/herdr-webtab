@@ -52,13 +52,16 @@ export default class WebTabAsk extends View {
     if (this.done || !this.req) return;
     this.done = true;
     const r = this.req, shown = open && this.switchOnOpen;
+    await writeTextFile(`${dir()}/${r.id}.answer.json`, JSON.stringify({ open, shown, ...(timedOut ? { timeout: true } : {}), at: new Date().toISOString() }), null).catch(() => {});
+    await openNext().catch(() => {}); // another agent may be waiting too (before closing: that cancels this task)
+    // Close, then open the tab, in the same turn (no await between: closing cancels this task). Closing
+    // a dialog hands the keyboard back to what it covered; opened first, the new tab lost it to the
+    // hidden tab behind, and the first click into its page didn't take it back.
+    try { closeOverlay(props()?.overlay); } catch {}
     if (open) {
       const space = spaces().find((s) => s.active)?.id;
       run("tab.new", { name: "🌐 Web", mod: "webtab", props: { id: r.tab, url: r.url }, focus: shown, ...(space ? { space } : {}) });
     }
-    await writeTextFile(`${dir()}/${r.id}.answer.json`, JSON.stringify({ open, shown, ...(timedOut ? { timeout: true } : {}), at: new Date().toISOString() }), null).catch(() => {});
-    await openNext().catch(() => {}); // another agent may be waiting too (before closing: that cancels this task)
-    try { closeOverlay(props()?.overlay); } catch {}
   }
 
   // Esc, a click outside, or the app closing: that's a no.

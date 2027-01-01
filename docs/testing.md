@@ -91,7 +91,13 @@ Dry runs only (`WEBTAB_OPEN_DRY_RUN=1`): nothing opens a browser or a dialog.
 The dialog itself (`mods/webtab-ask`) was checked in Herdr on macOS: it shows, Open opens the tab and
 switches to it, and running out of time closes it and `webtab-open` exits 4. A first version closed
 its own launcher overlay before reading the request; Herdr cancels a closed view's tasks, so the
-dialog never appeared.
+dialog never appeared. A second version opened the tab before closing: closing then handed the
+keyboard to the hidden tab behind, and typing in the new tab did nothing until a click outside and
+back. Checked fixed in Herdr: Open, one click in the fixture's text box, and typing landed.
+
+Real sign-ins through it on macOS: `glab auth login --web` against a self-managed GitLab with
+Microsoft (Azure AD) SSO: the question, the web tab, the sign-in, and the redirect to glab's
+`localhost:7171` callback all worked.
 
 ### Installer (`test/install.test.mjs`)
 
