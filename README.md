@@ -115,6 +115,12 @@ The installer registers the MCP server `webtab` and explains the rest to agents 
   Antigravity and OpenCode read.
 - List tabs with `curl -s http://127.0.0.1:9441/status`.
 
+**More than one machine.** Herdr tabs belong to spaces, and a space can show in windows on several
+machines. A web tab runs in one browser, its home's: the machine whose agent opened it, or whose window
+you clicked a link in. Other windows show a card saying where it runs, with **Open a separate copy here**
+(a separate browser on that machine, with its own sign-ins). The toolbar names the machine whose browser
+you're looking at. A sign-in that returns to `127.0.0.1` has to finish on that machine.
+
 **Terminal links.** Ctrl-click (Cmd-click on macOS) on a web link in any Herdr terminal asks the same
 question ("Open a web page?"): Open puts it in a web tab, in that terminal's space; System browser sends it
 to your own browser; Cancel drops it. Handy for sign-ins that print a URL and a code (`aws sso login

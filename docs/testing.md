@@ -102,6 +102,19 @@ Real sign-ins through it on macOS: `glab auth login --web` against a self-manage
 Microsoft (Azure AD) SSO: the question, the web tab, the sign-in, and the redirect to glab's
 `localhost:7171` callback all worked.
 
+### Where a web tab runs (`test/scope.test.mjs`)
+
+| Test | Why |
+|---|---|
+| an app home's identity comes from its config, or is unknown before the installer set it | Each web tab records it as its home. |
+| a window starts a browser only for its own web tabs, and for old tabs with no home | A space shown in two windows started two browsers; old tabs must keep working. |
+| the loopback address a sign-in returns to, from real sign-in URLs | glab's and jira-viewer's `redirect_uri`; device-code pages return nowhere local. |
+| a clicked link's question knows the clicked terminal's machine | So the question can say the page opens in this machine's browser. |
+
+Checked in Herdr across two machines: a background web tab opened on macOS showed the card in the
+Linux window viewing the same space (no page in the Linux browser), and **Open a separate copy here**
+then loaded it in the Linux browser.
+
 ### Terminal links (`test/link.test.mjs`)
 
 | Test | Why |
@@ -135,6 +148,7 @@ with `--skip-mcp-download --no-start`, so no real agent CLI or config is touched
 | --no-guard installs no hook and no rules | Opting out must leave agent configs alone and keep Guard out of the agent note. |
 | a BROWSER the person set for Claude Code stays, through install and uninstall | Theirs is never taken over or taken away. |
 | install and uninstall register the MCP server through each agent's CLI | Fake `claude`, `codex`, `opencode` and `agy` log their arguments, on a PATH holding nothing else, so no real agent config is touched. Checked failing with the agy registration turned off. |
+| reinstalling keeps this app home's id and name: its web tabs still know their home | A new id would turn every open web tab into a card. |
 | install records the node on PATH when it is this node, not its versioned folder | Homebrew's node lives in a versioned folder that `brew upgrade` deletes. |
 
 ### MCP (`test/mcp.test.mjs`)

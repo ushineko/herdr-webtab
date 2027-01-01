@@ -59,6 +59,9 @@ console.log(`herdr-webtab ${C.VERSION}: installing into ${C.fwd(HOME)}`);
 const patch = { node: NODE };
 if (val("--chrome")) patch.chrome = C.fwd(path.resolve(val("--chrome")));
 if (val("--profile")) patch.profile = C.fwd(path.resolve(val("--profile")));
+// This app home's identity: each web tab it opens records it as its home, so a window on another machine
+// that draws the same tab (a space shown by two windows) shows where it runs instead of starting a browser.
+{ const have = C.readJson(C.paths(HOME).config, {}); if (!have.instance) patch.instance = C.newInstanceId(); if (!have.label) patch.label = os.hostname().split(".")[0]; }
 C.saveConfig(HOME, patch);
 const { cfg, paths: P } = C.loadConfig(HOME);
 let chrome = C.findChrome(cfg);

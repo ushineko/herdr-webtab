@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **Where a web tab runs, when Herdr spans machines.** A web tab is a Herdr tab, and every window showing
+  its space draws it, so each started its own browser on its own machine with the same URL, and nothing
+  said so. Each app home now has an id and a name (the installer sets `instance` and `label`), and a web
+  tab records the one whose browser runs it as its `home` (an agent's request: the agent's machine; a
+  clicked link: the window clicked in). A window elsewhere starts no browser for it: it shows where the
+  tab runs and offers **Open a separate copy here**. The toolbar names the machine when others are
+  connected; the question says where a `127.0.0.1` sign-in returns, and for a link clicked in another
+  machine's terminal, that this machine's browser gets the page. Tabs from before keep working as before.
 - The question ("Open a web page?") has a third answer, **System browser**: the person sends that page
   to their own browser instead of the web tab (some pages belong there, such as a site they're signed
   in to). `webtab-open` starts it and exits 0, saying it was the person's choice.

@@ -13,7 +13,8 @@
 //   herdr-app do tab.new '{"name":"🌐 Web","mod":"webtab","props":{"id":"a1","url":"https://example.com"}}'
 import { View, div, image } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { theme, exec, appHome, readTextFile, checking, nextCommand, run, panes, props, agents, focused } from "herdr";
+import { theme, exec, appHome, readTextFile, checking, nextCommand, run, panes, props, agents, focused, machines } from "herdr";
+import { homeOf, isAway } from "./scope.js";
 import net from "net";
 
 const STACK = 3; // frames kept drawn under the newest, so a frame still loading never shows as a blank
@@ -65,7 +66,14 @@ export default class WebTab extends View {
     this.observe = savedObserve !== null ? savedObserve === "1" : pr.observe === true;
     this.showConsole = this.store.getItem("console") === "1";
     if (checking()) { this.status = "web tab"; return; } // herdr-app check runs init for real: start nothing
-    cx.spawn(async (cx) => this.run(cx, pr));
+    this.pr = pr;
+    // A tab whose home is another app home's browser (another machine's window opened it, in a space this
+    // window also shows) starts nothing here: it says where it runs, and offers a separate copy.
+    cx.spawn(async (cx) => {
+      this.mine = homeOf(await this.readConfig());
+      if (isAway(pr.home, this.mine) && this.store.getItem("copy") !== "1") { this.away = pr.home; cx.notify(); return; }
+      await this.run(cx, pr);
+    });
     // "focusable": pane.go and closing a popup over this copy send "focus".
     cx.spawn(async (cx) => { for (;;) { const c = await nextCommand(); if (c === "focus") { this.focus.focus(); cx.notify(); } } });
   }
@@ -377,6 +385,7 @@ export default class WebTab extends View {
 
   render(cx) {
     const t = theme();
+    if (this.away) return this.awayCard(t);
     if (!this.paneId && this.title) this.renameTab();
     const icon = (id, glyph, fn) => div().id(id).w(26).h(26).flex().items_center().justify_center().rounded(6).text_size(15)
       .text_color(t.muted).hover((s) => s.bg(t.hover).text_color(t.foreground)).cursor_pointer().on_click(fn).child(glyph);
@@ -404,6 +413,7 @@ export default class WebTab extends View {
         .bg(this.showConsole ? t.selected : t.chrome).text_color(errs ? t.blocked : warns ? t.working : t.muted)
         .hover((s) => s.bg(t.hover)).on_click((e, cx) => { this.toggleConsole(); cx.notify(); })
         .child(errs || warns ? `${errs ? "✖ " + errs : ""}${errs && warns ? " " : ""}${warns ? "▲ " + warns : ""}` : "▤"))
+      .when(Boolean(this.mine) && machines().some((m) => m.name !== null), (el) => el.child(div().px(6).text_size(10.5).text_color(t.muted).child(`on ${this.mine.name}`)))
       .child(div().px(6).text_size(10.5).text_color(t.dim).child(this.status === "live" ? `${this.fps} fps` : short(this.status, 60)));
     // Bottom: the incoming frame (loading, covered). Above it: frames GPUI already drew, newest on top.
     const layer = (f) => image(f.file).absolute().top(0).left(0).w(f.w).h(f.h);
@@ -428,6 +438,23 @@ export default class WebTab extends View {
       .when(Boolean(menu), (el) => el.child(menu))
       .when(Boolean(dialog), (el) => el.child(dialog));
     return v_flex().id("root").size_full().bg(t.background).child(this.tabStrip(t)).child(bar).child(view).when(Boolean(strip), (el) => el.child(strip));
+  }
+
+  // The card a window draws for a web tab that runs in another machine's browser.
+  awayCard(t) {
+    const where = this.away?.name || "another machine";
+    const copy = div().id("copy-here").h(32).px(14).flex().items_center().rounded(8).cursor_pointer().bg(t.solid).text_color(t.solid_foreground)
+      .hover((s) => s.opacity(0.88)).on_click((_e, cx) => {
+        this.store.setItem("copy", "1"); this.away = null; this.status = "starting…";
+        cx.spawn(async (cx) => this.run(cx, this.pr)); cx.notify();
+      }).child("Open a separate copy here");
+    return v_flex().id("root").size_full().bg(t.background).items_center().justify_center().p(24)
+      .child(v_flex().w(520).p(18).gap(10).rounded(10).bg(t.popover).border_1().border_color(t.border).text_size(13)
+        .child(div().text_size(15).font_semibold().text_color(t.foreground).child(`This web tab runs on ${where}`))
+        .child(div().text_color(t.muted).child(`It was opened in ${where}'s Herdr, and ${where}'s browser shows it. No browser runs for it here.`))
+        .child(div().p(8).rounded(6).bg(t.surface).text_size(11.5).text_color(t.foreground).child(this.pr?.url || this.pr?.target || ""))
+        .child(div().text_color(t.muted).child(`A copy here is a separate browser on this machine: its sign-ins stay here, and a sign-in that returns to 127.0.0.1 comes back to this machine, not to ${where}.`))
+        .child(h_flex().justify_end().child(copy)));
   }
 
   async close() {

@@ -50,7 +50,7 @@ test("--can-show: yes with the mod and a browser, no without the mod", { skip: !
 // dialog gets the request as props and acts itself: it needs the clicked terminal's space and a deadline.
 test("a clicked link's question: the clicked space, a deadline, and no agent's name", () => {
   const r = linkRequest({ url: "https://device.sso.us-east-1.amazonaws.com/?user_code=ABCD-EFGH", space: "sp1", id: "id1", tab: "tb1", now: Date.UTC(2027, 0, 1), timeoutS: 60 });
-  assert.deepEqual(r, { id: "id1", tab: "tb1", url: "https://device.sso.us-east-1.amazonaws.com/?user_code=ABCD-EFGH", from: "link", who: "", space: "sp1",
+  assert.deepEqual(r, { id: "id1", tab: "tb1", url: "https://device.sso.us-east-1.amazonaws.com/?user_code=ABCD-EFGH", from: "link", who: "", space: "sp1", sourceMachine: null,
     at: "2027-01-01T00:00:00.000Z", until: "2027-01-01T00:01:00.000Z" });
   assert.equal(linkRequest({ url: "https://a.b/", id: "x", tab: "y", now: 0 }).space, null);
 });

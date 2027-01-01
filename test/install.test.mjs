@@ -68,6 +68,9 @@ test("install puts every piece in place", () => {
   assert.deepEqual(Object.values(keys.global).find((v) => v.args?.name === "webtab-new"), { command: "mod.open", args: { name: "webtab-new" } });
   const cfg = JSON.parse(read(APP, "data/webtab/config.json"));
   assert.equal(fs.realpathSync(cfg.node), fs.realpathSync(process.execPath)); // this node, maybe through a PATH link
+  assert.match(cfg.instance, /^[0-9a-f-]{36}$/, "this app home's id, each web tab's home");
+  assert.equal(typeof cfg.label, "string");
+  assert.ok(cfg.label.length > 0 && !cfg.label.includes("."), "the short hostname");
   const notes = read(APP, "AGENTS.local.md");
   assert.ok(notes.startsWith(NOTES.trimEnd()));
   assert.match(notes, new RegExp(`127\\.0\\.0\\.1:${cfg.cdpPort}`));
@@ -128,6 +131,14 @@ test("running install again changes nothing it shouldn't and prunes stale files"
   assert.equal(pre.filter((g) => g.hooks.some((h) => h.command.includes("guard-hook.mjs"))).length, 1, "one Guard hook after a re-install");
   assert.equal(JSON.parse(read(USER, ".codex/hooks.json")).hooks.PreToolUse.length, 1);
   assert.equal(read(APP, "mods/my-tabs/main.js.before-webtab"), TABBAR);
+});
+
+test("reinstalling keeps this app home's id and name: its web tabs still know their home", () => {
+  const before = JSON.parse(read(APP, "data/webtab/config.json"));
+  sh("install.mjs", ...installArgs);
+  const after = JSON.parse(read(APP, "data/webtab/config.json"));
+  assert.equal(after.instance, before.instance);
+  assert.equal(after.label, before.label);
 });
 
 test("a key that's already taken is left alone", () => {

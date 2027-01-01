@@ -9,6 +9,7 @@ import { v_flex, h_flex } from "gpui-base";
 import { run, props, closeOverlay, openOverlay, theme, appHome, readTextFile, writeTextFile, spaces, checking, exec } from "herdr";
 import { platform } from "os";
 import { systemOpenArgv } from "./system-open.js";
+import { homeOf, loopbackCallback } from "./scope.js";
 
 const dir = () => `${appHome()}/data/webtab/requests`;
 const readJson = async (file) => { try { const t = await readTextFile(file); return t ? JSON.parse(t) : null; } catch { return null; } };
@@ -29,7 +30,7 @@ async function nextRequest() {
 }
 async function openNext() {
   const r = await nextRequest();
-  if (r) openOverlay({ mod: "webtab-ask", kind: "dialog", width: 560, height: 230, props: { request: r } });
+  if (r) openOverlay({ mod: "webtab-ask", kind: "dialog", width: 560, height: 280, props: { request: r } });
 }
 function hostOf(url) { try { return new URL(url).host || url; } catch { return url; } }
 
@@ -49,7 +50,7 @@ export default class WebTabAsk extends View {
     // A clicked link (from: "link", link.js) has no webtab-open waiting: no files, the dialog acts itself.
     this.link = this.req.from === "link";
     if (!this.link) writeTextFile(`${dir()}/${this.req.id}.shown.json`, "{}", null).catch(() => {});
-    cx.spawn(async (cx) => { const c = await readJson(`${appHome()}/data/webtab/config.json`); this.switchOnOpen = c?.switchOnOpen !== false; cx.notify(); });
+    cx.spawn(async (cx) => { const c = await readJson(`${appHome()}/data/webtab/config.json`); this.switchOnOpen = c?.switchOnOpen !== false; this.home = homeOf(c); cx.notify(); });
     cx.timer.after(Math.max(0, Date.parse(this.req.until) - Date.now()), () => this.answer(false, true));
   }
 
@@ -61,7 +62,7 @@ export default class WebTabAsk extends View {
     if (this.link) {
       // No await before closing: closing cancels this task. The system browser starts detached.
       try { closeOverlay(props()?.overlay); } catch {}
-      if (open) run("tab.new", { name: "🌐 Web", mod: "webtab", props: { id: r.tab, url: r.url }, focus: shown, ...(r.space ? { space: r.space } : {}) });
+      if (open) run("tab.new", { name: "🌐 Web", mod: "webtab", props: { id: r.tab, url: r.url, ...this.homeProps() }, focus: shown, ...(r.space ? { space: r.space } : {}) });
       else if (system) { const a = systemOpenArgv(platform(), r.url); if (a) exec(a.command, a.args, { timeout: 15000 }).catch(() => {}); }
       return;
     }
@@ -73,12 +74,25 @@ export default class WebTabAsk extends View {
     try { closeOverlay(props()?.overlay); } catch {}
     if (open) {
       const space = spaces().find((s) => s.active)?.id;
-      run("tab.new", { name: "🌐 Web", mod: "webtab", props: { id: r.tab, url: r.url }, focus: shown, ...(space ? { space } : {}) });
+      run("tab.new", { name: "🌐 Web", mod: "webtab", props: { id: r.tab, url: r.url, ...this.homeProps() }, focus: shown, ...(space ? { space } : {}) });
     }
   }
 
+  // The tab's home: this app home's browser runs it (other windows showing the space draw a card).
+  homeProps() { return this.home ? { home: this.home } : {}; }
+
   // Esc, a click outside, or the app closing: that's a no.
   async close() { await this.answer(false); }
+
+  // What the answer will do beyond this machine: where a loopback sign-in returns, and for a link clicked
+  // in another machine's terminal, that this machine's browser gets the page.
+  notes() {
+    const r = this.req, here = this.home?.name || "this machine", out = [];
+    const cb = loopbackCallback(r?.url);
+    if (cb) out.push(`This sign-in returns to ${cb.host}:${cb.port} on ${here}. Open finishes it in ${here}'s web tab; a copy of the tab on another machine can't.`);
+    if (r?.sourceMachine) out.push(`The terminal runs on ${r.sourceMachine}. The page opens in ${here}'s browser${cb ? ", so a sign-in that terminal started won't come back to it" : ""}.`);
+    return out;
+  }
 
   render() {
     const t = theme(), r = this.req;
@@ -100,6 +114,7 @@ export default class WebTabAsk extends View {
       .child(div().text_color(t.muted).child(this.link ? "You clicked a link to " : `${r.who || "An agent"} wants to show you a page from `)
         .child(div().font_semibold().text_color(t.foreground).child(hostOf(r.url))))
       .child(div().id("url").flex_1().min_h(0).overflow_y_scrollbar().p(8).rounded(6).bg(t.surface).text_size(11.5).text_color(t.foreground).child(r.url))
+      .when(Boolean(this.notes().length), (el) => el.children(this.notes().map((n, i) => div().id(`note-${i}`).text_size(11.5).text_color(t.muted).child(n))))
       .child(h_flex().items_center().gap(8).text_size(12)
         .child(div().flex_1().text_size(11).text_color(t.dim).child(this.switchOnOpen ? "Opens a web tab and switches to it" : "Opens a web tab in the background"))
         .child(button("no", "Cancel", t.raised, t.foreground, () => this.answer(false)))

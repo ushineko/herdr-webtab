@@ -163,7 +163,8 @@ async function main() {
 
   // An agent's own tab: no question, and the person's view stays where it is.
   if (o.background) {
-    herdrDo(bin, "tab.new", { name: "🌐 Web", mod: "webtab", props: o.target ? { id: tabId(), target: o.target } : { id: tabId(), url: u.url }, focus: false });
+    const home = cfg.instance ? { home: { id: cfg.instance, name: cfg.label || "another machine" } } : {};
+    herdrDo(bin, "tab.new", { name: "🌐 Web", mod: "webtab", props: { id: tabId(), ...(o.target ? { target: o.target } : { url: u.url }), ...home }, focus: false });
     console.log(`webtab-open: opened in a background web tab: ${u.url || o.target}`);
     return EXIT.ok;
   }

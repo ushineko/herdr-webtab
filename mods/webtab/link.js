@@ -29,7 +29,7 @@ export async function handleLink(click) {
   if (!(await canShow())) return "pass";
   let timeoutS = 300;
   try { timeoutS = Number(JSON.parse((await readTextFile(`${appHome()}/data/webtab/config.json`)) || "{}").askTimeout) || 300; } catch {}
-  const request = linkRequest({ url: d.url, space: click.source?.space, id: freshId(), tab: freshId(), now: Date.now(), timeoutS });
-  openOverlay({ mod: "webtab-ask", kind: "dialog", width: 560, height: 230, props: { request } });
+  const request = linkRequest({ url: d.url, space: click.source?.space, id: freshId(), tab: freshId(), now: Date.now(), timeoutS, sourceMachine: click.source?.machine });
+  openOverlay({ mod: "webtab-ask", kind: "dialog", width: 560, height: 280, props: { request } });
   return "handled";
 }

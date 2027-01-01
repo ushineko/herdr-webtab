@@ -30,6 +30,8 @@ export const DEFAULTS = {
   node: null,          // node binary the mod uses to start the engine; null = "node" on PATH
   switchOnOpen: true,  // webtab-open: after the person says Open, switch to the new web tab (false: open it behind)
   askTimeout: 300,     // webtab-open: seconds to wait for the person's answer
+  instance: null,      // this app home's id, in each web tab's props as its home (set by the installer)
+  label: null,         // this app home's readable name (the machine's hostname), shown where it runs
 };
 
 /** Herdr's app home: --app-home, $HERDR_APP_HOME, the folder this file is installed in, or ~/.config/herdr-app. */
@@ -354,3 +356,6 @@ export function removeOpenCodeMcp(config) {
   if (changed && config.mcp && !Object.keys(config.mcp).length) delete config.mcp;
   return changed;
 }
+
+/** A fresh id for an app home (the "instance" a web tab records as its home). */
+export function newInstanceId() { return crypto.randomUUID(); }
