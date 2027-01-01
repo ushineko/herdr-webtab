@@ -38,3 +38,15 @@ test("the agent note keeps its markers so the installer can rewrite it", () => {
   assert.match(s, /^<!-- herdr-webtab:start/);
   assert.match(s.trim(), /<!-- herdr-webtab:end -->$/);
 });
+
+// A field set in init() with a method's name replaces the method for that copy. `this.key` (the props
+// key) once replaced `key(e, cx)`, so every keystroke threw inside on_key_down and no typing reached the
+// page, while clicks (another method) kept working. Herdr shows no error for it.
+test("no mod sets a field with the name of one of its methods", () => {
+  for (const f of all.filter((f) => /^mods[\\/][^\\/]+[\\/]main\.js$/.test(f))) {
+    const src = fs.readFileSync(f, "utf8");
+    const methods = new Set([...src.matchAll(/^  (?:async )?([A-Za-z_$][\w$]*)\s*\([^)]*\)\s*\{/gm)].map((m) => m[1]).filter((n) => !["if", "for", "while", "switch", "catch"].includes(n)));
+    const fields = new Set([...src.matchAll(/\bthis\.([A-Za-z_$][\w$]*)\s*=(?!=)/g)].map((m) => m[1]));
+    assert.deepEqual([...fields].filter((n) => methods.has(n)), [], f);
+  }
+});

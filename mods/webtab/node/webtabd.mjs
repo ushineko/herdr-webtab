@@ -575,8 +575,9 @@ class View {
       case "mouse": return this.pointer({ type: ["mousePressed", "mouseReleased", "mouseMoved"].includes(c.type) ? c.type : "mouseMoved", x: num(c.x), y: num(c.y),
         button: ["left", "right", "middle", "none"].includes(c.button) ? c.button : "none", buttons: num(c.buttons), clickCount: num(c.clickCount), modifiers: num(c.modifiers) });
       case "wheel": return this.pointer({ type: "mouseWheel", x: num(c.x), y: num(c.y), deltaX: num(c.dx), deltaY: num(c.dy), modifiers: num(c.modifiers) });
-      case "key": this.lastLocalInput = Date.now(); this.pq.push({ kind: "key", event: c.event || {} }); return this.pumpPointer();
-      case "text": this.lastLocalInput = Date.now(); this.pq.push({ kind: "text", text: String(c.text || "") }); return this.pumpPointer();
+      // Debug lines say what kind of input came, never what was typed: this is where passwords go.
+      case "key": this.lastLocalInput = Date.now(); debug(`view ${this.vid}: key ${c.event?.type} ${String(c.event?.key || "").length > 1 ? c.event.key : "(a character)"}`); this.pq.push({ kind: "key", event: c.event || {} }); return this.pumpPointer();
+      case "text": this.lastLocalInput = Date.now(); debug(`view ${this.vid}: text, ${String(c.text || "").length} character(s)`); this.pq.push({ kind: "text", text: String(c.text || "") }); return this.pumpPointer();
       case "pick": this.lastLocalInput = Date.now(); return this.evalv(`(() => { const s = document.querySelector('[data-webtab-sel="${String(c.id).replace(/\D/g, "")}"]'); if (!s) return;
         s.selectedIndex = ${num(c.index) | 0}; s.dispatchEvent(new Event("input", { bubbles: true })); s.dispatchEvent(new Event("change", { bubbles: true })); })()`);
       case "dialog": this.lastLocalInput = Date.now(); return this.send("Page.handleJavaScriptDialog", { accept: !!c.accept, ...(typeof c.text === "string" ? { promptText: c.text } : {}) });

@@ -117,6 +117,11 @@ and, in one shared list, the **near-misses** it must leave alone: `cat ~/.ssh/id
 
 ### Static (`test/static.test.mjs`)
 
+- **No mod field shadows a method.** `this.key = JSON.stringify(props)` replaced the `key(e, cx)`
+  handler: typing never reached the page, on every platform, and Herdr showed no error. Found on
+  macOS: the engine's debug log had the clicks and no keys, and a probe mod got keys fine.
+
+
 Every script parses; every `mod.json` has `"place": "none"` (otherwise Herdr docks the mod into your
 layout) and the palette entry is right; **no personal paths or machine names** anywhere in the repo;
 the agent note keeps the markers the installer needs.

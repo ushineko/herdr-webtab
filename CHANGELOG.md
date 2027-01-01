@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Fix: typing never reached the page. `init()` stored the props key as `this.key`, which replaced the
+  `key(e, cx)` key handler, so every keystroke threw inside `on_key_down` (Herdr shows no error);
+  clicks worked. A static test now checks that no mod field shadows one of its methods. The engine's
+  debug log now notes each key and text input, by kind and length only.
 - Fix: on a high-resolution display the page flickered. Chrome's screencast ignores the emulated device
   scale, so stream frames were 1x (blurry) and swapped with the 2x screenshot taken once the page was
   still. Chromium now starts with a real device scale (`--force-device-scale-factor`), so every frame

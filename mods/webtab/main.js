@@ -56,9 +56,9 @@ export default class WebTab extends View {
     // Copies with the same props share localStorage. The first copy of a props key keeps the saved
     // state; another copy with the same props (say two plain "New web tab"s) starts its own browser tab.
     const pr = props() || {};
-    this.key = JSON.stringify(pr);
-    const live = LIVE_KEYS.get(this.key) || 0;
-    LIVE_KEYS.set(this.key, live + 1);
+    this.propsKey = JSON.stringify(pr); // not this.key: that's the key handler, key(e, cx)
+    const live = LIVE_KEYS.get(this.propsKey) || 0;
+    LIVE_KEYS.set(this.propsKey, live + 1);
     this.store = live ? memoryStore() : localStorage;
     this.claimPane();
     const savedObserve = this.store.getItem("observe");
@@ -432,8 +432,8 @@ export default class WebTab extends View {
 
   async close() {
     try { this.sock?.close(); } catch {}
-    const n = (LIVE_KEYS.get(this.key) || 1) - 1;
-    if (n > 0) LIVE_KEYS.set(this.key, n); else LIVE_KEYS.delete(this.key);
+    const n = (LIVE_KEYS.get(this.propsKey) || 1) - 1;
+    if (n > 0) LIVE_KEYS.set(this.propsKey, n); else LIVE_KEYS.delete(this.propsKey);
     if (this.paneId) CLAIMED_PANES.delete(this.paneId);
   }
 }
