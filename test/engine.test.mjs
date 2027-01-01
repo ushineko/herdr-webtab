@@ -149,7 +149,9 @@ test("a view attaches, gets frames as real JPEG files under the app home", { ski
   assert.match(frame.file, /^data\/webtab\/frames\/v\d+-\d+\.jpg$/);
   const bytes = fs.readFileSync(path.join(HOME, frame.file));
   assert.equal(bytes[0], 0xff); assert.equal(bytes[1], 0xd8); // JPEG
-  assert.equal(frame.w, 640);
+  // A frame is drawn at its own size, and the first one after attaching can still be narrower than the
+  // view (633 of 640 seen on Linux): the view's width comes once the page has taken its size.
+  if (frame.w !== 640) await view.next((m) => m.t === "frame" && m.w === 640, 15000, "a frame at the view's width");
 });
 
 test("clicks and typing from the view reach the page", { skip }, async () => {
