@@ -6,7 +6,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
-import { checkUrl, systemOpener, route, whoIsAsking, updateQueue, parseArgs } from "../mods/webtab/node/open.mjs";
+import { checkUrl, systemOpener, route, whoIsAsking, updateQueue, parseArgs, outcome } from "../mods/webtab/node/open.mjs";
 import { setBrowserEnv, removeBrowserEnv, launcherFiles, addCodexBrowser, removeCodexBrowser, removeOpenCodeMcp } from "../mods/webtab/node/common.mjs";
 
 const OPEN = path.resolve("mods/webtab/node/open.mjs");
@@ -59,6 +59,18 @@ test("no webtab mod or no Chrome: the system browser, saying which", () => {
   assert.equal(neither.route, "print");
   assert.match(neither.why, /no Chrome or Chromium.*no display/);
   assert.equal(route({ herdr: true, mod: true, chrome: true, platform: "linux", env: {} }).route, "webtab");
+});
+
+// The question has three answers and a fourth way to end: the person picks the web tab, their own browser
+// for this page, or no; or the dialog runs out of time (no answer, which is not a no).
+test("an answer means the web tab, the system browser, no, or no answer", () => {
+  assert.equal(outcome({ open: true, shown: true }), "webtab");
+  assert.equal(outcome({ open: true, shown: false }), "webtab");
+  assert.equal(outcome({ open: false, system: true }), "system");
+  assert.equal(outcome({ open: false, timeout: true }), "timeout");
+  assert.equal(outcome({ open: false }), "declined");
+  assert.equal(outcome({}), "declined", "an unreadable answer is a no, never a page opened");
+  assert.equal(outcome(null), "declined");
 });
 
 test("the dialog names who is asking", () => {

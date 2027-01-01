@@ -6,7 +6,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
-import { isLoopbackHost, linkDecision } from "../mods/webtab/link-rules.js";
+import { isLoopbackHost, linkDecision, linkRequest } from "../mods/webtab/link-rules.js";
+import { systemOpenArgv } from "../mods/webtab-ask/system-open.js";
 import { findChrome } from "../mods/webtab/node/common.mjs";
 
 test("loopback names: localhost, *.localhost, 127.x, 0.0.0.0, ::1, and nothing else", () => {
@@ -43,4 +44,37 @@ test("--can-show: yes with the mod and a browser, no without the mod", { skip: !
   fs.writeFileSync(path.join(home, "data", "webtab", "config.json"), JSON.stringify({ chrome: path.join(home, "no-such-browser") }));
   assert.equal(can(), findChrome({ chrome: path.join(home, "no-such-browser") }) !== null, "a configured browser that's gone falls back to finding one");
   fs.rmSync(home, { recursive: true, force: true });
+});
+
+// A clicked link asks too (Open, System browser, Cancel). The handler can't wait for the person, so the
+// dialog gets the request as props and acts itself: it needs the clicked terminal's space and a deadline.
+test("a clicked link's question: the clicked space, a deadline, and no agent's name", () => {
+  const r = linkRequest({ url: "https://device.sso.us-east-1.amazonaws.com/?user_code=ABCD-EFGH", space: "sp1", id: "id1", tab: "tb1", now: Date.UTC(2027, 0, 1), timeoutS: 60 });
+  assert.deepEqual(r, { id: "id1", tab: "tb1", url: "https://device.sso.us-east-1.amazonaws.com/?user_code=ABCD-EFGH", from: "link", who: "", space: "sp1",
+    at: "2027-01-01T00:00:00.000Z", until: "2027-01-01T00:01:00.000Z" });
+  assert.equal(linkRequest({ url: "https://a.b/", id: "x", tab: "y", now: 0 }).space, null);
+});
+
+test("the system browser from the dialog, per platform, never through BROWSER", () => {
+  const u = "https://login.example.com/?a=1&b=2";
+  assert.deepEqual(systemOpenArgv("darwin", u), { command: "open", args: [u] });
+  assert.deepEqual(systemOpenArgv("win32", u), { command: "rundll32", args: ["url.dll,FileProtocolHandler", u] });
+  const l = systemOpenArgv("linux", u);
+  assert.equal(l.command, "/bin/sh");
+  assert.equal(l.args.at(-1), u, "the URL is an argument to the script, never part of it");
+  assert.match(l.args[1], /^unset BROWSER;/);
+  assert.equal(systemOpenArgv("linux", "javascript:alert(1)"), null);
+  assert.equal(systemOpenArgv("darwin", "file:///etc/passwd"), null);
+});
+
+// The Linux command really starts xdg-open with the URL, without BROWSER, and returns at once.
+test("the dialog's Linux command starts xdg-open detached", { skip: process.platform === "win32" && "sh" }, () => {
+  const T = fs.mkdtempSync(path.join(os.tmpdir(), "webtab-sysopen-")), bin = path.join(T, "bin"), log = path.join(T, "log");
+  fs.mkdirSync(bin);
+  fs.writeFileSync(path.join(bin, "xdg-open"), `#!/bin/sh\necho "xdg-open $* BROWSER=\${BROWSER-unset}" >> "${log}"\n`, { mode: 0o755 });
+  const a = systemOpenArgv("linux", "https://example.com/?x=1&y=2");
+  execFileSync(a.command, a.args, { env: { PATH: `${bin}:/usr/bin:/bin`, BROWSER: "/x/webtab-open" } });
+  for (let i = 0; i < 50 && !fs.existsSync(log); i++) execFileSync("sleep", ["0.1"]);
+  assert.equal(fs.readFileSync(log, "utf8"), "xdg-open https://example.com/?x=1&y=2 BROWSER=unset\n");
+  fs.rmSync(T, { recursive: true, force: true });
 });

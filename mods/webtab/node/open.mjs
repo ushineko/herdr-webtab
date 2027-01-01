@@ -14,7 +14,8 @@
 //   --timeout <s>      how long to wait for an answer (default: config.askTimeout, 300)
 //   --app-home <dir>   the Herdr app home (default: $HERDR_APP_HOME, or this file's)
 //
-// Exit codes: 0 shown (a web tab, the system browser, or the URL printed where there is neither),
+// Exit codes: 0 shown (a web tab, the system browser (the person's pick, or a fallback), or the URL printed
+// where there is neither),
 // 3 the person said no, 4 no answer in time, 1 bad use. WEBTAB_OPEN_DRY_RUN=1 prints the decision
 // as JSON and does nothing.
 import fs from "node:fs";
@@ -101,6 +102,17 @@ function herdrDo(bin, command, args) {
   return execFileSync(bin, ["do", command, JSON.stringify(args)], { encoding: "utf8", timeout: 15000, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
 }
 
+/**
+ * What an answer from the question means: the web tab, the system browser (the person's choice for
+ * this page), no, or no answer (the dialog ran out of time).
+ */
+export function outcome(answer) {
+  if (answer?.open) return "webtab";
+  if (answer?.system) return "system";
+  if (answer?.timeout) return "timeout";
+  return "declined";
+}
+
 /** queue.json: the ids waiting for the dialog, oldest first (a mod can't list a folder). Written atomically. */
 export function updateQueue(dir, fn) {
   const file = path.join(dir, "queue.json");
@@ -169,8 +181,15 @@ async function main() {
     while (Date.now() < until) {
       if (fs.existsSync(ans)) {
         let a = {}; try { a = JSON.parse(fs.readFileSync(ans, "utf8")); } catch {}
-        if (a.open) { console.log(`webtab-open: the person opened it in a web tab${a.shown ? "" : " (in the background)"}: ${u.url}`); return EXIT.ok; }
-        if (a.timeout) break; // the dialog ran out of time and closed: no answer, not a no
+        const what = outcome(a);
+        if (what === "webtab") { console.log(`webtab-open: the person opened it in a web tab${a.shown ? "" : " (in the background)"}: ${u.url}`); return EXIT.ok; }
+        if (what === "system") {
+          const so = systemOpener(process.platform, u.url, process.env);
+          spawn(so.cmd, so.args, { env: so.env, detached: true, stdio: "ignore", windowsHide: true }).on("error", () => {}).unref();
+          console.log(`webtab-open: the person chose the system browser for it: ${u.url}`);
+          return EXIT.ok;
+        }
+        if (what === "timeout") break; // the dialog ran out of time and closed: no answer, not a no
         console.error("webtab-open: the person said no; nothing was opened.");
         return EXIT.declined;
       }

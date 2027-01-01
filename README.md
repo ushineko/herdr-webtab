@@ -96,7 +96,8 @@ The installer registers the MCP server `webtab` and explains the rest to agents 
   `take_snapshot`, …), or `connectOverCDP("http://127.0.0.1:9333")` from Playwright or Puppeteer.
 - **Show the person a page:** `webtab-open <url>` (the installer puts it in
   `~/.config/herdr-app/data/webtab/bin`). Herdr asks the person first ("Open a web page?"); on Open a
-  web tab opens and Herdr switches to it (`switchOnOpen`). When the web tab can't show it (no Herdr
+  web tab opens and Herdr switches to it (`switchOnOpen`); System browser sends it to their own
+  browser instead. When the web tab can't show it (no Herdr
   window, the mod not installed, no Chrome or Chromium) it opens the system browser instead, and so
   does the launcher if the mod was removed by hand. Exit codes: 0 shown, 3 they said no, 4 no answer.
 - **An agent's own page, for the person to look at later:** `webtab-open --background <url>` (or
@@ -114,8 +115,9 @@ The installer registers the MCP server `webtab` and explains the rest to agents 
   Antigravity and OpenCode read.
 - List tabs with `curl -s http://127.0.0.1:9441/status`.
 
-**Terminal links.** Ctrl-click (Cmd-click on macOS) on a web link in any Herdr terminal opens it in a web
-tab, in that terminal's space: handy for sign-ins that print a URL and a code (`aws sso login
+**Terminal links.** Ctrl-click (Cmd-click on macOS) on a web link in any Herdr terminal asks the same
+question ("Open a web page?"): Open puts it in a web tab, in that terminal's space; System browser sends it
+to your own browser; Cancel drops it. Handy for sign-ins that print a URL and a code (`aws sso login
 --use-device-code`, `az login --use-device-code`). Herdr adds the web tab to your personal layouts'
 `link_handlers` the first time it sees it; on a shipped layout, clone it first
 (`herdr-app do layout.clone '{"name":"main"}'`). A `localhost` address printed in a terminal on another

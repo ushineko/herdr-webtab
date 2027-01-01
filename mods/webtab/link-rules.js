@@ -19,3 +19,13 @@ export function linkDecision({ url, machine }) {
   if (machine && isLoopbackHost(u.hostname)) return { open: false, why: `${u.hostname} on ${machine} means that machine` };
   return { open: true, url: u.href };
 }
+
+/**
+ * The question's request for a clicked link: the same shape webtab-open writes, handed to the dialog as
+ * props instead (from: "link"), since a link handler must answer within 30 s and can't wait for the
+ * person. The dialog opens the tab (in the clicked terminal's space) or the system browser itself.
+ */
+export function linkRequest({ url, space, id, tab, now, timeoutS = 300 }) {
+  return { id, tab, url, from: "link", who: "", space: space || null,
+    at: new Date(now).toISOString(), until: new Date(now + timeoutS * 1000).toISOString() };
+}

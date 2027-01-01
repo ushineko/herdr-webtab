@@ -80,6 +80,7 @@ Dry runs only (`WEBTAB_OPEN_DRY_RUN=1`): nothing opens a browser or a dialog.
 | only web pages and local files open, never script or data URLs | The opener is `BROWSER` for agents: anything that reaches it could be a `javascript:` or an app-scheme URL. |
 | the system browser per platform, and never through BROWSER again | `xdg-open` and Python's `webbrowser` call `BROWSER`, which is the launcher: without dropping it the fallback calls itself. On Windows, no shell, so `&` in a URL stays literal. |
 | a Herdr window here gets the page; else the system browser; else the URL is printed | An agent on a machine without a display still gets told where to go. |
+| an answer means the web tab, the system browser, no, or no answer | Three buttons and a timeout; an unreadable answer must never open a page. |
 | the dialog names who is asking | The person decides with the agent's name in front of them. |
 | the command line: dry runs, bad URLs and --target | Exit codes agents rely on; `--target` takes an id, never a path. |
 | the queue the dialog reads keeps order and drops requests that are gone | A mod can't list a folder; the queue is how the dialog finds requests. |
@@ -110,7 +111,13 @@ Microsoft (Azure AD) SSO: the question, the web tab, the sign-in, and the redire
 | a loopback address on another machine, and non-web links, go to the next handler | `http://localhost:3000` printed on another machine means that machine. |
 | --can-show: yes with the mod and a browser, no without the mod | `link.js` asks it before taking a click, so a missing piece falls back to the system browser. |
 
-`link.js` itself runs only in Herdr: checked there by hand (print a URL in a terminal, Cmd-click it).
+| a clicked link's question: the clicked space, a deadline, and no agent's name | The dialog opens the tab itself, in the terminal's space, and closes when the request runs out. |
+| the system browser from the dialog, per platform, never through BROWSER | System browser must never come back to the web tab; `&` in a URL stays literal. |
+| the dialog's Linux command starts xdg-open detached | A fake `xdg-open` records the URL and that `BROWSER` was dropped; `exec` returns at once. |
+
+`link.js` itself runs only in Herdr: checked there by hand (print a URL in a terminal, Cmd-click it,
+and answer the question each way). A first version opened the tab without asking; the operator wanted
+the choice of browser there too.
 
 ### Installer (`test/install.test.mjs`)
 

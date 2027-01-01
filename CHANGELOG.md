@@ -2,8 +2,13 @@
 
 ## Unreleased
 
-- **Terminal links:** Ctrl-click (Cmd-click on macOS) on a web link in any Herdr terminal opens it in a
-  web tab, in that terminal's space (`mods/webtab/link.js`). It's for sign-ins that only print a URL,
+- The question ("Open a web page?") has a third answer, **System browser**: the person sends that page
+  to their own browser instead of the web tab (some pages belong there, such as a site they're signed
+  in to). `webtab-open` starts it and exits 0, saying it was the person's choice.
+- **Terminal links:** Ctrl-click (Cmd-click on macOS) on a web link in any Herdr terminal asks the same
+  question as `webtab-open` (Open: a web tab in that terminal's space; System browser; Cancel;
+  `mods/webtab/link.js`). A link handler must answer within 30 s, so it puts the dialog up with the
+  request as props and the dialog acts on the answer itself. It's for sign-ins that only print a URL,
   like `aws sso login --use-device-code` and `az login --use-device-code`, or anything in an ssh
   session. A `localhost` address printed on another machine, a non-web link, or no Chrome/Chromium
   here goes to the next link handler and then the system browser. Herdr adds the mod to your personal

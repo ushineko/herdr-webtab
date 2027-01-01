@@ -36,12 +36,13 @@ When they ask to open, show or look at a page, or you want them to see one:
 `Antigravity`, ...). Without it the opener guesses, and may only say "An agent".
 
 Herdr asks them first ("Open a web page?"). On **Open** a web tab opens, and Herdr switches
-to it unless they turned that off (`switchOnOpen` in the web tab's config). The command
-waits for the answer:
+to it unless they turned that off (`switchOnOpen` in the web tab's config). **System browser**
+sends it to their own browser instead: some pages belong there (say, where they're already
+signed in). The command waits for the answer:
 
 | Exit | Meaning | What you do |
 |---|---|---|
-| 0 | Shown: in a web tab, or, with no Herdr window, in the system browser (or the URL printed where there's no display) | Go on; the output says which |
+| 0 | Shown: in a web tab, or in the system browser (their choice, or the fallback when the web tab can't show it), or the URL printed where there's no display | Go on; the output says which. Their choice of browser is theirs: don't reopen it in the web tab |
 | 3 | They said no | Don't open it another way; ask what they want |
 | 4 | No answer in time | Tell them; don't retry on a loop |
 | 1 | Not a web or file URL, or bad arguments | Fix the call |

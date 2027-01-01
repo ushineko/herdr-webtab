@@ -12,8 +12,8 @@ watches and uses it while agents drive the same browser.
 - **Prefer it to the system browser** for anything that needs a browser: opening a page the person
   asked for, a dev server, debugging or tracing a site, and browser logins (OAuth, SSO).
 - **Show the person a page:** `"{{open}}" --as "<your name>" <url>` (http, https or file). Herdr asks them first; on
-  Open a web tab opens and is shown. It waits: exit 0 shown, 3 they said no (don't open it another
-  way), 4 no answer. With no Herdr window here it uses the system browser and says so.
+  Open a web tab opens and is shown, on System browser their own browser gets it. It waits: exit 0
+  shown (either way), 3 they said no (don't open it another way), 4 no answer. With no Herdr window here it uses the system browser and says so.
 - **Your own debugging or driving:** `"{{open}}" --background <url>` (or `--background --target <CDP
   target id>`) puts your page in a web tab behind the person's, without asking and without moving
   their view. Tell them it's there.
