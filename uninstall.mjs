@@ -47,7 +47,7 @@ if (fs.existsSync(mods)) {
     fs.rmSync(f + ".before-webtab", { force: true });
     say(`+ menu restored: ${m}`);
   }
-  for (const m of ["webtab", "webtab-new", "webtab-guard", "new-menu-web"]) {
+  for (const m of ["webtab", "webtab-new", "webtab-ask", "webtab-guard", "new-menu-web"]) {
     const d = path.join(mods, m);
     if (fs.existsSync(d)) { fs.rmSync(d, { recursive: true, force: true }); say(`removed mod ${m}`); }
   }
@@ -102,6 +102,15 @@ for (const [who, file] of [["Claude Code", path.join(USER_HOME, ".claude", "sett
   if (j && typeof j === "object" && G.removeGuardHook(j)) { fs.writeFileSync(file, JSON.stringify(j, null, 2) + "\n"); say(`${who}: Guard hook removed`); }
   fs.rmSync(file + ".before-webtab", { force: true });
 }
+
+// webtab-open: BROWSER in Claude Code (only ours), the skill (only ours), the launcher
+const claudeSettings = path.join(USER_HOME, ".claude", "settings.json");
+const cs = C.readJson(claudeSettings, null);
+if (cs && typeof cs === "object" && C.removeBrowserEnv(cs)) { fs.writeFileSync(claudeSettings, JSON.stringify(cs, null, 2) + "\n"); say("Claude Code: BROWSER removed"); }
+fs.rmSync(claudeSettings + ".before-webtab", { force: true });
+const skillDir = path.join(USER_HOME, ".claude", "skills", "webtab");
+if (quiet(() => fs.readFileSync(path.join(skillDir, "SKILL.md"), "utf8"))?.includes("Installed by herdr-webtab's install.mjs")) { fs.rmSync(skillDir, { recursive: true, force: true }); say("Claude Code: webtab skill removed"); }
+fs.rmSync(P.bin, { recursive: true, force: true });
 
 // login item
 const auto = C.autostartFile();

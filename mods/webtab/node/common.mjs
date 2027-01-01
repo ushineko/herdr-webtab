@@ -28,6 +28,8 @@ export const DEFAULTS = {
   chromeArgs: [],      // extra Chromium flags, e.g. ["--no-sandbox"] in a container
   profile: null,       // browser profile folder; null = <appHome>/data/webtab/profile
   node: null,          // node binary the mod uses to start the engine; null = "node" on PATH
+  switchOnOpen: true,  // webtab-open: after the person says Open, switch to the new web tab (false: open it behind)
+  askTimeout: 300,     // webtab-open: seconds to wait for the person's answer
 };
 
 /** Herdr's app home: --app-home, $HERDR_APP_HOME, the folder this file is installed in, or ~/.config/herdr-app. */
@@ -49,6 +51,7 @@ export function paths(home) {
     log: path.join(dir, "webtabd.log"),
     mcp: path.join(dir, "mcp"),
     framesRel: "data/webtab/frames", // image() paths are relative to the app home
+    bin: path.join(dir, "bin"),     // the webtab-open launcher (BROWSER for agents)
   };
 }
 
@@ -270,4 +273,30 @@ export function rateLimit(max, ms, report, timers = globalThis) {
     if (!dropped++) timers.setTimeout(() => { const d = dropped; dropped = 0; report(d); }, ms);
     return false;
   };
+}
+
+// ---------- webtab-open: its launcher and BROWSER for agents ----------
+/** The launcher file(s) for this platform: BROWSER must name one program, so node and the script go in a shim. */
+export function launcherFiles(home, node, platform = process.platform) {
+  const dir = paths(home).bin, script = path.join(home, "mods", "webtab", "node", "open.mjs");
+  if (platform === "win32") return [{ file: path.join(dir, "webtab-open.cmd"), text: `@"${node}" "${script}" %*\r\n`, mode: 0o644 }];
+  return [{ file: path.join(dir, "webtab-open"), text: `#!/bin/sh\n# webtab-open (herdr-webtab): a page in a Herdr web tab after asking, or the system browser\nexec "${node}" "${script}" "$@"\n`, mode: 0o755 }];
+}
+const OUR_LAUNCHER = /[\\/]data[\\/]webtab[\\/]bin[\\/]webtab-open(\.cmd)?$/;
+/** Sets env.BROWSER in a Claude Code settings object, unless the person set another one. */
+export function setBrowserEnv(settings, launcher) {
+  const env = settings.env && typeof settings.env === "object" ? settings.env : {};
+  const cur = env.BROWSER;
+  if (cur && cur !== launcher && !OUR_LAUNCHER.test(cur)) return { changed: false, theirs: cur };
+  if (cur === launcher) return { changed: false };
+  settings.env = { ...env, BROWSER: launcher };
+  return { changed: true };
+}
+/** Takes our BROWSER back out (theirs stays), and an env left empty with it. */
+export function removeBrowserEnv(settings) {
+  const cur = settings?.env?.BROWSER;
+  if (!cur || !OUR_LAUNCHER.test(cur)) return false;
+  delete settings.env.BROWSER;
+  if (!Object.keys(settings.env).length) delete settings.env;
+  return true;
 }

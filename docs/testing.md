@@ -71,6 +71,26 @@ Herdr's `image()` was ruled out first with a throwaway mod that swapped 800x500 
 the way the web tab does (a new file each time, the new one loading underneath, moved to the top after
 35 ms): over 600 recorded screen frames, every picture was drawn at the size asked.
 
+### webtab-open (`test/open.test.mjs`)
+
+Dry runs only (`WEBTAB_OPEN_DRY_RUN=1`): nothing opens a browser or a dialog.
+
+| Test | Why |
+|---|---|
+| only web pages and local files open, never script or data URLs | The opener is `BROWSER` for agents: anything that reaches it could be a `javascript:` or an app-scheme URL. |
+| the system browser per platform, and never through BROWSER again | `xdg-open` and Python's `webbrowser` call `BROWSER`, which is the launcher: without dropping it the fallback calls itself. On Windows, no shell, so `&` in a URL stays literal. |
+| a Herdr window here gets the page; else the system browser; else the URL is printed | An agent on a machine without a display still gets told where to go. |
+| the dialog names who is asking | The person decides with the agent's name in front of them. |
+| the command line: dry runs, bad URLs and --target | Exit codes agents rely on; `--target` takes an id, never a path. |
+| the queue the dialog reads keeps order and drops requests that are gone | A mod can't list a folder; the queue is how the dialog finds requests. |
+| BROWSER in Claude Code: set when free or ours, never over the person's own | Installing must not take over a browser someone chose. |
+| the launcher runs this node on the installed opener | `BROWSER` names one program. |
+
+The dialog itself (`mods/webtab-ask`) was checked in Herdr on macOS: it shows, Open opens the tab and
+switches to it, and running out of time closes it and `webtab-open` exits 4. A first version closed
+its own launcher overlay before reading the request; Herdr cancels a closed view's tasks, so the
+dialog never appeared.
+
 ### Installer (`test/install.test.mjs`)
 
 Runs `install.mjs` and `uninstall.mjs` against a **fake** Herdr app folder and a **fake** home folder,
@@ -85,6 +105,7 @@ with `--skip-mcp-download --no-start`, so no real agent CLI or config is touched
 | install refuses a missing Herdr app home with a clear message | The most likely first-run mistake. |
 | (within the tests above) Guard's hook | Install adds Guard's `PreToolUse` entry **beside** the person's own Claude Code hooks (theirs untouched, a backup kept) and in Codex's `hooks.json`; the installed hook really runs from its new place and denies `gh repo delete`; a re-install leaves exactly one Guard entry; uninstall restores `settings.json` byte for byte. |
 | --no-guard installs no hook and no rules | Opting out must leave agent configs alone and keep Guard out of the agent note. |
+| a BROWSER the person set for Claude Code stays, through install and uninstall | Theirs is never taken over or taken away. |
 | install records the node on PATH when it is this node, not its versioned folder | Homebrew's node lives in a versioned folder that `brew upgrade` deletes. |
 
 ### MCP (`test/mcp.test.mjs`)

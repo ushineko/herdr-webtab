@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **`webtab-open`**: agents show the person a page in a web tab after asking. Herdr shows "Open a
+  web page?" (who asks, the site, the full URL); on Open a web tab opens and Herdr switches to it
+  (`switchOnOpen`, default on). `--background` opens an agent's own page behind the current tab with
+  no question. With no Herdr window it falls back to the system browser (or prints the URL where
+  there's no display). Only `http`, `https` and `file` URLs. The installer puts a launcher in
+  `data/webtab/bin`, sets it as `BROWSER` for Claude Code (so login pages from `gh auth login --web`
+  and the like go through it; a `BROWSER` of your own stays), and installs a `webtab` Claude Code skill.
+  The agent note says the same for other agents. New mod: `webtab-ask` (the question).
 - Fix: typing never reached the page. `init()` stored the props key as `this.key`, which replaced the
   `key(e, cx)` key handler, so every keystroke threw inside `on_key_down` (Herdr shows no error);
   clicks worked. A static test now checks that no mod field shadows one of its methods. The engine's

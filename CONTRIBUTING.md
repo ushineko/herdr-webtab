@@ -45,7 +45,9 @@ library.
 | `mods/webtab/node/common.mjs` | Shared helpers: config, finding a browser, starting and stopping the engine. |
 | `mods/webtab/node/mcp.mjs` | The `webtab` MCP server agents run (wraps chrome-devtools-mcp). |
 | `mods/webtab/node/guard*.mjs` | Guard: the policy (`guard.mjs`), the agent hook (`guard-hook.mjs`), the terminal watcher (`guardd.mjs`). |
-| `mods/webtab-new/`, `mods/new-menu-web/`, `mods/webtab-guard/` | Small helper mods: the palette entry, the + menu row, Guard's notifications. |
+| `mods/webtab/node/open.mjs` | `webtab-open`: shows the person a page after asking, or the system browser. |
+| `mods/webtab-new/`, `mods/webtab-ask/`, `mods/new-menu-web/`, `mods/webtab-guard/` | Small helper mods: the palette entry, webtab-open's question, the + menu row, Guard's notifications. |
+| `skills/webtab/` | The Claude Code skill the installer puts in `~/.claude/skills/webtab`. |
 | `install.mjs`, `uninstall.mjs` | Put everything in place, and take it all back out. |
 | `agents/AGENTS.local.section.md` | The note the installer gives agents in Herdr. |
 | `test/` | The automated suite (see below). |
@@ -94,6 +96,7 @@ WEBTAB_DEBUG=1 node mods/webtab/node/webtabd.mjs   # the engine in the foregroun
 | File | Covers | Needs |
 |---|---|---|
 | `test/engine.test.mjs` | The engine end to end: frames, input, tabs, dialogs, observe-only, the console strip, agents, recovery, security of the socket and HTTP API | Chrome |
+| `test/open.test.mjs` | webtab-open: URLs it takes, where it sends them, the dialog's queue, `BROWSER` in Claude Code | — |
 | `test/frames.test.mjs` | Frames at display scale 2: drawn at the right size, 2x pixels, none from a still page | Chrome |
 | `test/install.test.mjs` | Install, re-install, uninstall against fake Herdr and home folders, byte-for-byte restore, Guard hook registration | — |
 | `test/mcp.test.mjs` | An agent's MCP server starting the engine and driving the browser | Chrome, network (or `WEBTAB_MCP_DIR`) |

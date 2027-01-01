@@ -9,9 +9,17 @@ watches and uses it while agents drive the same browser.
   `node "{{engine}}" --detach`.
 - **For agents:** the MCP server **`webtab`** (chrome-devtools-mcp attached to that browser) is set
   up for {{agents}}. Playwright or Puppeteer can `connectOverCDP("http://127.0.0.1:{{cdpPort}}")`.
-- **Show the person a page:** open a web tab with a fresh `id` of your choosing:
-  `herdr-app do tab.new '{"name":"🌐 Web","mod":"webtab","props":{"id":"<unique>","url":"https://example.com"}}'`
-  (or `"target":"<CDP target id>"` instead of `url` to show a tab you already opened).
+- **Prefer it to the system browser** for anything that needs a browser: opening a page the person
+  asked for, a dev server, debugging or tracing a site, and browser logins (OAuth, SSO).
+- **Show the person a page:** `"{{open}}" <url>` (http, https or file). Herdr asks them first; on
+  Open a web tab opens and is shown. It waits: exit 0 shown, 3 they said no (don't open it another
+  way), 4 no answer. With no Herdr window here it uses the system browser and says so.
+- **Your own debugging or driving:** `"{{open}}" --background <url>` (or `--background --target <CDP
+  target id>`) puts your page in a web tab behind the person's, without asking and without moving
+  their view. Tell them it's there.
+- **Logins:** point a CLI that opens a login page at the opener (`BROWSER="{{open}}"`; Claude Code
+  has it set). The person types every password and code; never fill them in, read them, or
+  snapshot a login page. Logins stay in this browser's profile: use them only for what was asked.
   Every browser tab is in the web tab's tab strip; 🤖 marks tabs an agent is driving.
 - **Say who you are** before driving, so the badge names you instead of "An agent":
   `curl -s -X POST "http://127.0.0.1:{{httpPort}}/claim?name=Claude%20Code"` (add `&target=<id>` for one tab).

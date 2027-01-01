@@ -1,0 +1,115 @@
+// webtab-open: which URLs it takes, where it sends them, who it says is asking, the request queue the
+// dialog reads, and BROWSER in Claude Code's settings. Dry runs only: nothing opens a browser or a dialog.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { execFileSync } from "node:child_process";
+import { checkUrl, systemOpener, route, whoIsAsking, updateQueue, parseArgs } from "../mods/webtab/node/open.mjs";
+import { setBrowserEnv, removeBrowserEnv, launcherFiles } from "../mods/webtab/node/common.mjs";
+
+const OPEN = path.resolve("mods/webtab/node/open.mjs");
+function cli(args, env = {}) {
+  try {
+    const out = execFileSync(process.execPath, [OPEN, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"],
+      env: { ...process.env, WEBTAB_OPEN_DRY_RUN: "1", WEBTAB_OPEN_NO_HERDR: "1", HERDR_APP_HOME: fs.mkdtempSync(path.join(os.tmpdir(), "webtab-open-")), ...env } });
+    return { code: 0, out };
+  } catch (e) { return { code: e.status, out: String(e.stdout), err: String(e.stderr) }; }
+}
+
+test("only web pages and local files open, never script or data URLs", () => {
+  for (const u of ["https://example.com/a?b=1&c=2", "http://localhost:3000", "file:///tmp/report.html"]) assert.equal(checkUrl(u).ok, true, u);
+  for (const u of ["javascript:alert(1)", "data:text/html,<script>x</script>", "vscode://open", "not a url", ""]) assert.equal(checkUrl(u).ok, false, u);
+});
+
+test("the system browser per platform, and never through BROWSER again", () => {
+  const env = { BROWSER: "/x/data/webtab/bin/webtab-open", PATH: "/usr/bin" };
+  assert.deepEqual(systemOpener("darwin", "https://a.b/", env).cmd, "open");
+  assert.deepEqual(systemOpener("linux", "https://a.b/", env).cmd, "xdg-open");
+  const w = systemOpener("win32", "https://a.b/?x=1&y=2", env);
+  assert.deepEqual([w.cmd, ...w.args], ["rundll32", "url.dll,FileProtocolHandler", "https://a.b/?x=1&y=2"]); // no shell for & to split
+  for (const p of ["darwin", "linux", "win32"]) {
+    const s = systemOpener(p, "https://a.b/", env);
+    assert.equal(s.env.BROWSER, undefined, `${p}: xdg-open and webbrowser would call the launcher again`);
+    assert.equal(s.env.PATH, "/usr/bin");
+  }
+});
+
+test("a Herdr window here gets the page; else the system browser; else the URL is printed", () => {
+  assert.equal(route({ herdr: true, platform: "linux", env: {} }).route, "webtab");
+  assert.equal(route({ herdr: false, platform: "darwin", env: {} }).route, "system");
+  assert.equal(route({ herdr: false, platform: "win32", env: {} }).route, "system");
+  assert.equal(route({ herdr: false, platform: "linux", env: { WAYLAND_DISPLAY: "wayland-0" } }).route, "system");
+  const r = route({ herdr: false, platform: "linux", env: {} });
+  assert.equal(r.route, "print");
+  assert.match(r.why, /no display/);
+});
+
+test("the dialog names who is asking", () => {
+  assert.equal(whoIsAsking({ CLAUDECODE: "1" }), "Claude Code");
+  assert.equal(whoIsAsking({ CODEX_SANDBOX: "seatbelt" }), "Codex");
+  assert.equal(whoIsAsking({}), "An agent");
+  assert.equal(whoIsAsking({ CLAUDECODE: "1" }, "Build bot"), "Build bot");
+  assert.equal(whoIsAsking({}, "x".repeat(200)).length, 60);
+});
+
+test("the command line: dry runs, bad URLs and --target", () => {
+  const sys = cli(["https://example.com"], { DISPLAY: ":0" });
+  assert.equal(sys.code, 0);
+  const d = JSON.parse(sys.out);
+  assert.equal(d.route, "system", "no Herdr window, a display: the system browser");
+  assert.equal(d.url, "https://example.com/");
+  assert.equal(d.background, false);
+  assert.equal(d.switchOnOpen, true, "switching to the tab is the default");
+  assert.equal(JSON.parse(cli(["--background", "http://localhost:3000"]).out).background, true);
+  assert.equal(cli(["javascript:alert(1)"]).code, 1);
+  assert.equal(cli([]).code, 1);
+  assert.equal(cli(["--target", "ABCDEF0123456789"]).code, 1, "--target needs --background");
+  assert.equal(cli(["--background", "--target", "../../etc"]).code, 1, "a target is an id, not a path");
+  assert.equal(cli(["--background", "--target", "ABCDEF0123456789"]).code, 0);
+  assert.deepEqual(parseArgs(["--as", "me", "--timeout", "9", "https://a.b"]), { background: false, as: "me", timeout: 9, home: null, url: "https://a.b", target: null, help: false });
+});
+
+test("the queue the dialog reads keeps order and drops requests that are gone", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "webtab-queue-"));
+  for (const id of ["aaa111", "bbb222", "ccc333"]) fs.writeFileSync(path.join(dir, `${id}.json`), "{}");
+  updateQueue(dir, (q) => [...q, "aaa111"]); updateQueue(dir, (q) => [...q, "bbb222"]); updateQueue(dir, (q) => [...q, "ccc333"]);
+  fs.rmSync(path.join(dir, "bbb222.json"));
+  assert.deepEqual(updateQueue(dir, (q) => q), ["aaa111", "ccc333"]);
+  assert.deepEqual(updateQueue(dir, (q) => q.filter((x) => x !== "aaa111")), ["ccc333"]);
+  assert.deepEqual(fs.readdirSync(dir).filter((f) => f.endsWith(".tmp")), [], "written through a temp file, none left over");
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test("BROWSER in Claude Code: set when free or ours, never over the person's own", () => {
+  const ours = "/h/.config/herdr-app/data/webtab/bin/webtab-open";
+  const s1 = { model: "x" };
+  assert.deepEqual(setBrowserEnv(s1, ours), { changed: true });
+  assert.deepEqual(s1, { model: "x", env: { BROWSER: ours } });
+  assert.deepEqual(setBrowserEnv(s1, ours), { changed: false });
+  const moved = { env: { BROWSER: "/old/home/data/webtab/bin/webtab-open", FOO: "1" } };
+  assert.equal(setBrowserEnv(moved, ours).changed, true, "an older launcher of ours is replaced");
+  assert.deepEqual(moved.env, { BROWSER: ours, FOO: "1" });
+  const theirs = { env: { BROWSER: "firefox" } };
+  assert.deepEqual(setBrowserEnv(theirs, ours), { changed: false, theirs: "firefox" });
+  assert.deepEqual(theirs, { env: { BROWSER: "firefox" } });
+  assert.equal(removeBrowserEnv(theirs), false);
+  assert.equal(removeBrowserEnv(moved), true);
+  assert.deepEqual(moved, { env: { FOO: "1" } });
+  const only = { env: { BROWSER: ours } };
+  removeBrowserEnv(only);
+  assert.deepEqual(only, {}, "an env left empty goes too");
+  assert.equal(removeBrowserEnv({ env: { BROWSER: "C:\\Users\\u\\.config\\herdr-app\\data\\webtab\\bin\\webtab-open.cmd" } }), true);
+});
+
+test("the launcher runs this node on the installed opener", () => {
+  const [sh] = launcherFiles("/h/app", "/usr/bin/node", "linux");
+  assert.equal(sh.file, path.join("/h/app", "data", "webtab", "bin", "webtab-open"));
+  assert.match(sh.text, /^#!\/bin\/sh\n/);
+  assert.ok(sh.text.includes(`exec "/usr/bin/node" "${path.join("/h/app", "mods", "webtab", "node", "open.mjs")}" "$@"`));
+  assert.equal(sh.mode, 0o755);
+  const [cmd] = launcherFiles("C:/h/app", "C:/node/node.exe", "win32");
+  assert.match(cmd.file, /webtab-open\.cmd$/);
+  assert.match(cmd.text, /^@"C:\/node\/node\.exe" ".*open\.mjs" %\*\r\n$/);
+});

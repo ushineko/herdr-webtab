@@ -88,6 +88,16 @@ test("install puts every piece in place", () => {
   assert.equal(ours.matcher, "Bash|PowerShell");
   assert.match(ours.hooks[0].command, /^".+" ".+mods\/webtab\/node\/guard-hook\.mjs" --agent claude$/);
   assert.equal(read(USER, ".claude/settings.json.before-webtab"), JSON.stringify(CLAUDE, null, 2));
+  // webtab-open: its dialog mod, the launcher, BROWSER beside the person's settings, the skill with real paths
+  assert.ok(exists(APP, "mods/webtab-ask/main.js") && exists(APP, "mods/webtab-ask/mod.json"));
+  const launcher = path.join(APP, "data/webtab/bin", process.platform === "win32" ? "webtab-open.cmd" : "webtab-open").replace(/\\/g, "/");
+  assert.ok(fs.existsSync(launcher), "launcher");
+  assert.equal(claude.env.BROWSER, launcher);
+  const skill = read(USER, ".claude/skills/webtab/SKILL.md");
+  assert.match(skill, /^---\nname: webtab\n/);
+  assert.ok(skill.includes(`"${launcher}" https://`), "the skill names the installed launcher");
+  assert.doesNotMatch(skill, /\{\{\w+\}\}/);
+  assert.ok(notes.includes(`"${launcher}" <url>`), "so does the agent note");
   const codexHooks = JSON.parse(read(USER, ".codex/hooks.json"));
   assert.equal(codexHooks.hooks.PreToolUse.length, 1);
   assert.equal(codexHooks.hooks.PreToolUse[0].matcher, "Bash");
@@ -127,7 +137,9 @@ test("a key that's already taken is left alone", () => {
 test("uninstall puts everything back the way it was", () => {
   const out = sh("uninstall.mjs");
   assert.match(out, /done\./);
-  for (const m of ["webtab", "webtab-new", "webtab-guard", "new-menu-web"]) assert.ok(!exists(APP, "mods", m), m);
+  for (const m of ["webtab", "webtab-new", "webtab-ask", "webtab-guard", "new-menu-web"]) assert.ok(!exists(APP, "mods", m), m);
+  assert.ok(!exists(USER, ".claude/skills/webtab"), "the skill is removed");
+  assert.ok(!exists(APP, "data/webtab/bin"), "the launcher is removed");
   assert.equal(read(APP, "mods/my-tabs/main.js"), TABBAR);
   assert.ok(!exists(APP, "mods/my-tabs/main.js.before-webtab"));
   assert.equal(read(APP, "mods/tabs/main.js"), TABBAR);
@@ -156,7 +168,9 @@ test("--no-guard installs no hook and no rules, and says nothing about Guard to 
   fs.writeFileSync(path.join(USER, ".claude/settings.json"), JSON.stringify(CLAUDE, null, 2));
   fs.rmSync(path.join(USER, ".codex/hooks.json"), { force: true });
   sh("install.mjs", "--no-guard", "--skip-mcp-download", "--no-start");
-  assert.deepEqual(JSON.parse(read(USER, ".claude/settings.json")), CLAUDE);
+  const { env: added, ...rest } = JSON.parse(read(USER, ".claude/settings.json"));
+  assert.deepEqual(rest, CLAUDE, "no Guard hook"); // BROWSER (webtab-open) is the agents' part, not Guard's
+  assert.deepEqual(Object.keys(added), ["BROWSER"]);
   assert.ok(!exists(USER, ".codex/hooks.json"));
   assert.doesNotMatch(read(APP, "AGENTS.local.md"), /Guard|\{\{/);
   sh("uninstall.mjs", "--purge");
@@ -178,4 +192,18 @@ test("install records the node on PATH when it is this node, not its versioned f
   const auto = process.platform === "darwin" ? "Library/LaunchAgents/dev.herdr.webtab.plist" : ".config/autostart/herdr-webtab.desktop";
   assert.ok(read(USER, auto).includes(link), "the autostart entry starts the engine with the PATH link");
   sh("uninstall.mjs", "--purge");
+});
+
+// BROWSER may already be the person's choice; the web tab never takes it over, and never takes it away.
+test("a BROWSER the person set for Claude Code stays, through install and uninstall", async () => {
+  fs.mkdirSync(path.join(APP, "data/webtab"), { recursive: true });
+  fs.writeFileSync(path.join(APP, "data/webtab/config.json"), JSON.stringify({ port: await freePort(), httpPort: await freePort(), cdpPort: await freePort() }));
+  const mine = { ...CLAUDE, env: { BROWSER: "firefox", OTHER: "1" } };
+  fs.writeFileSync(path.join(USER, ".claude/settings.json"), JSON.stringify(mine, null, 2));
+  const out = sh("install.mjs", "--no-guard", "--skip-mcp-download", "--no-start");
+  assert.match(out, /BROWSER=firefox; left alone/);
+  assert.deepEqual(JSON.parse(read(USER, ".claude/settings.json")), mine);
+  assert.ok(exists(USER, ".claude/skills/webtab/SKILL.md"), "the skill still goes in");
+  sh("uninstall.mjs", "--purge");
+  assert.deepEqual(JSON.parse(read(USER, ".claude/settings.json")), mine);
 });

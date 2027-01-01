@@ -26,6 +26,7 @@ const val = (f) => { const i = argv.indexOf(f); const v = i >= 0 ? argv[i + 1] :
 const say = (s) => console.log("  " + s);
 const warn = (s) => console.log("  ! " + s);
 const GUARD = !has("--no-guard");
+const SKILL_MARK = "Installed by herdr-webtab's install.mjs";
 const GUARD_NOTE = `- **Guard** checks every shell command you run here before it runs. It blocks a few that can't be
   undone (wiping a disk or home folder, force-pushing main, deleting a repo, sending keys or secrets
   away) and asks the person first about others (publishing, force-pushing, reading secrets, running
@@ -102,12 +103,20 @@ function syncMod(name, keep = []) {
 syncMod("webtab");
 syncMod("webtab-new");
 syncMod("webtab-guard");
+syncMod("webtab-ask");
 const baseMenu = path.join(HOME, "mods", "new-menu", "main.js");
 if (fs.existsSync(baseMenu)) {
   syncMod("new-menu-web", ["base.js"]);
   fs.copyFileSync(baseMenu, path.join(HOME, "mods", "new-menu-web", "base.js"));
 }
-say(`mods: webtab, webtab-new, webtab-guard${fs.existsSync(baseMenu) ? ", new-menu-web" : ""}  (command palette: "New web tab")`);
+say(`mods: webtab, webtab-new, webtab-ask, webtab-guard${fs.existsSync(baseMenu) ? ", new-menu-web" : ""}  (command palette: "New web tab")`);
+
+// webtab-open's launcher: one program for BROWSER, the skill and the agent note to name.
+const LAUNCHERS = C.launcherFiles(HOME, NODE);
+fs.mkdirSync(P.bin, { recursive: true });
+for (const l of LAUNCHERS) { fs.writeFileSync(l.file, l.text); fs.chmodSync(l.file, l.mode); }
+const OPEN = C.fwd(LAUNCHERS[0].file);
+say(`opener: ${OPEN}`);
 
 // ---------- 3. optional: + menu row in the person's own tab bars ----------
 const MARK = "/* webtab: was ";
@@ -225,9 +234,36 @@ if (!has("--no-agents")) {
   }
   say(`MCP server "webtab": ${registered.length ? registered.join(", ") : "no Claude Code, Codex or pi found"}`);
 
+  // Claude Code: the webtab skill, and BROWSER so CLIs that open a login page go through the opener.
+  const claudeDir = path.join(USER_HOME, ".claude");
+  if (claude || fs.existsSync(claudeDir)) {
+    const skillFile = path.join(claudeDir, "skills", "webtab", "SKILL.md");
+    const cur = fs.existsSync(skillFile) ? fs.readFileSync(skillFile, "utf8") : null;
+    if (cur !== null && !cur.includes(SKILL_MARK)) warn(`skill: ${C.fwd(skillFile)} isn't ours; left alone`);
+    else {
+      const skill = fs.readFileSync(path.join(REPO, "skills", "webtab", "SKILL.md"), "utf8").replace(/\{\{(\w+)\}\}/g, (_, k) => String({ ...cfg, open: OPEN }[k] ?? ""));
+      fs.mkdirSync(path.dirname(skillFile), { recursive: true });
+      fs.writeFileSync(skillFile, skill);
+      say(`skill: ${C.fwd(skillFile)}`);
+    }
+    const sf = path.join(claudeDir, "settings.json");
+    const settings = fs.existsSync(sf) ? C.readJson(sf, null) : {};
+    if (settings === null || typeof settings !== "object" || Array.isArray(settings)) warn(`BROWSER: ${C.fwd(sf)} isn't valid JSON; skipped`);
+    else {
+      const r = C.setBrowserEnv(settings, OPEN);
+      if (r.theirs) warn(`BROWSER: Claude Code already has BROWSER=${r.theirs}; left alone (the skill still names the opener)`);
+      else if (r.changed) {
+        if (fs.existsSync(sf) && !fs.existsSync(sf + ".before-webtab")) fs.copyFileSync(sf, sf + ".before-webtab");
+        fs.mkdirSync(claudeDir, { recursive: true });
+        fs.writeFileSync(sf, JSON.stringify(settings, null, 2) + "\n");
+        say("BROWSER: set for Claude Code (login pages its commands open go through the web tab)");
+      } else say("BROWSER: already set for Claude Code");
+    }
+  }
+
   // The note agents read: Herdr's AGENTS.md tells them to read AGENTS.local.md, and Herdr never writes it.
   const notes = path.join(HOME, "AGENTS.local.md");
-  const vars = { ...cfg, guardNote: GUARD ? GUARD_NOTE.replace("{{rules}}", C.fwd(G.guardPaths(HOME).rules)) : "", engine: C.fwd(path.join(HOME, "mods", "webtab", "node", "webtabd.mjs")), agents: registered.length ? registered.join(", ").replace(" (needs pi-mcp-adapter)", "") : "agents that support MCP" };
+  const vars = { ...cfg, guardNote: GUARD ? GUARD_NOTE.replace("{{rules}}", C.fwd(G.guardPaths(HOME).rules)) : "", engine: C.fwd(path.join(HOME, "mods", "webtab", "node", "webtabd.mjs")), open: OPEN, agents: registered.length ? registered.join(", ").replace(" (needs pi-mcp-adapter)", "") : "agents that support MCP" };
   const section = fs.readFileSync(path.join(REPO, "agents", "AGENTS.local.section.md"), "utf8")
     .replace(/^\{\{guardNote\}\}\r?\n/m, vars.guardNote ? vars.guardNote + "\n" : "")
     .replace(/\{\{(\w+)\}\}/g, (_, k) => String(vars[k] ?? "")).trim();
@@ -302,7 +338,7 @@ if (GUARD && !has("--no-start")) {
 if (started) say(started.ok ? `engine: running (CDP ${started.status.cdp}, ${started.status.tabs.length} tab(s), display scale ${started.status.dpr})` : `engine: ${started.error}`);
 const herdrApp = cli("herdr-app");
 if (herdrApp) {
-  for (const m of ["webtab", "webtab-new", "webtab-guard", ...(fs.existsSync(baseMenu) ? ["new-menu-web"] : [])]) {
+  for (const m of ["webtab", "webtab-new", "webtab-ask", "webtab-guard", ...(fs.existsSync(baseMenu) ? ["new-menu-web"] : [])]) {
     try { run(herdrApp, ["check", path.join(HOME, "mods", m)]); } catch (e) { warn(`herdr-app check ${m}: ${firstLine(e)}`); }
   }
   say("herdr-app check: done");

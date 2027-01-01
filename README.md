@@ -94,8 +94,18 @@ The installer registers the MCP server `webtab` and explains the rest to agents 
 
 - **Drive the browser:** use the `webtab` MCP tools (`new_page`, `navigate_page`, `click`, `fill`,
   `take_snapshot`, …), or `connectOverCDP("http://127.0.0.1:9333")` from Playwright or Puppeteer.
-- **Show the person a page:** open a web tab with `props.target` set to the page's CDP target id, or
-  `props.url`. List tabs with `curl -s http://127.0.0.1:9441/status`.
+- **Show the person a page:** `webtab-open <url>` (the installer puts it in
+  `~/.config/herdr-app/data/webtab/bin`). Herdr asks the person first ("Open a web page?"); on Open a
+  web tab opens and Herdr switches to it (`switchOnOpen`). With no Herdr window it opens the system
+  browser instead. Exit codes: 0 shown, 3 they said no, 4 no answer.
+- **An agent's own page, for the person to look at later:** `webtab-open --background <url>` (or
+  `--background --target <CDP target id>`): a web tab behind the current one, no question.
+- **Logins:** the installer sets `BROWSER` to `webtab-open` for Claude Code, so a CLI that opens a
+  login page (`gh auth login --web`, `gcloud auth login`) goes through the question and the web tab.
+  A `BROWSER` you set yourself is left alone.
+- **A Claude Code skill,** `~/.claude/skills/webtab`, tells agents all this: use the web tab for pages,
+  dev servers, debugging and logins; the person types every password and code.
+- List tabs with `curl -s http://127.0.0.1:9441/status`.
 - **Say who you are:** `curl -s -X POST "http://127.0.0.1:9441/claim?name=Claude%20Code"`. After that,
   the badge names you instead of "An agent".
 - **Let the person watch without touching:** add `"observe":true` to the web tab's props.
@@ -155,7 +165,9 @@ Everything stays on your machine, and all ports listen on `127.0.0.1` only.
 - **Chromium runs without `--remote-allow-origins`,** so web pages can't open its DevTools socket.
   Local programs can: that's how agents reach it.
 - **The browser profile is separate** from your own browser. It's signed in only where you sign in
-  inside the web tab.
+  inside the web tab, and any agent driving the web tab can use those sessions.
+- **`webtab-open` asks before it shows a page,** naming the agent and the site. It opens only
+  `http`, `https` and `file` URLs, and its system-browser fallback never calls `BROWSER` again.
 - **chrome-devtools-mcp** runs with usage statistics off.
 - **What runs:** Node (the engine), your Chromium, and chrome-devtools-mcp. The installer downloads
   that last one from npm, pinned to 1.14.0. With Guard: its watcher (Node), and its hook, which your
@@ -178,6 +190,8 @@ editing with `node ~/.config/herdr-app/mods/webtab/node/webtabd.mjs --stop`):
 | `chrome` / `profile` | found / data folder | Browser binary and profile folder |
 | `chromeArgs` | `[]` | Extra Chromium flags, e.g. `["--no-sandbox"]` in a container |
 | `port` / `httpPort` / `cdpPort` | 9440 / 9441 / 9333 | Mod socket, HTTP API, DevTools |
+| `switchOnOpen` | `true` | After the person says Open to `webtab-open`, switch to the new web tab (`false`: open it behind) |
+| `askTimeout` | `300` | Seconds `webtab-open` waits for the person's answer |
 
 ## Limits
 
