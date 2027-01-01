@@ -279,8 +279,32 @@ export function rateLimit(max, ms, report, timers = globalThis) {
 /** The launcher file(s) for this platform: BROWSER must name one program, so node and the script go in a shim. */
 export function launcherFiles(home, node, platform = process.platform) {
   const dir = paths(home).bin, script = path.join(home, "mods", "webtab", "node", "open.mjs");
-  if (platform === "win32") return [{ file: path.join(dir, "webtab-open.cmd"), text: `@"${node}" "${script}" %*\r\n`, mode: 0o644 }];
-  return [{ file: path.join(dir, "webtab-open"), text: `#!/bin/sh\n# webtab-open (herdr-webtab): a page in a Herdr web tab after asking, or the system browser\nexec "${node}" "${script}" "$@"\n`, mode: 0o755 }];
+  // With node or the opener gone (the mod removed by hand), the launcher opens the system browser itself:
+  // BROWSER still names it, and every program that honours BROWSER must still get a browser.
+  if (platform === "win32") return [{ file: path.join(dir, "webtab-open.cmd"), mode: 0o644, text: [
+    "@echo off",
+    "rem webtab-open (herdr-webtab): a page in a Herdr web tab after asking, or the system browser",
+    `if exist "${script}" if exist "${node}" ( "${node}" "${script}" %* & exit /b )`,
+    "rem The web tab is gone: the system browser, with the last argument that isn't an option.",
+    "set \"u=\"",
+    "for %%a in (%*) do set \"u=%%~a\"",
+    "set BROWSER=",
+    "rundll32 url.dll,FileProtocolHandler \"%u%\"",
+    ""].join("\r\n") }];
+  return [{ file: path.join(dir, "webtab-open"), mode: 0o755, text: `#!/bin/sh
+# webtab-open (herdr-webtab): a page in a Herdr web tab after asking, or the system browser
+if [ -f "${script}" ] && [ -x "${node}" ]; then exec "${node}" "${script}" "$@"; fi
+# The web tab is gone: the system browser, with the last argument that isn't an option (or its value).
+url=
+while [ $# -gt 0 ]; do
+  case $1 in --as|--timeout|--app-home|--target) [ $# -gt 1 ] && shift ;; --*) ;; *) url=$1 ;; esac
+  shift
+done
+[ -n "$url" ] || { echo "webtab-open: no URL" >&2; exit 1; }
+unset BROWSER
+if command -v open >/dev/null 2>&1 && [ "$(uname)" = Darwin ]; then exec open "$url"; fi
+exec xdg-open "$url"
+` }];
 }
 const OUR_LAUNCHER = /[\\/]data[\\/]webtab[\\/]bin[\\/]webtab-open(\.cmd)?$/;
 /** Sets env.BROWSER in a Claude Code settings object, unless the person set another one. */

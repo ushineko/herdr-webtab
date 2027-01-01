@@ -46,6 +46,21 @@ test("a Herdr window here gets the page; else the system browser; else the URL i
   assert.match(r.why, /no display/);
 });
 
+// BROWSER points at the opener for everything that honours it: with the web tab unable to show a page,
+// that has to be the system browser, never a question whose tab then never loads.
+test("no webtab mod or no Chrome: the system browser, saying which", () => {
+  const mod = route({ herdr: true, mod: false, chrome: true, platform: "darwin", env: {} });
+  assert.equal(mod.route, "system");
+  assert.match(mod.why, /webtab mod isn't installed/);
+  const chrome = route({ herdr: true, mod: true, chrome: false, platform: "linux", env: { DISPLAY: ":0" } });
+  assert.equal(chrome.route, "system");
+  assert.match(chrome.why, /no Chrome or Chromium/);
+  const neither = route({ herdr: true, mod: true, chrome: false, platform: "linux", env: {} });
+  assert.equal(neither.route, "print");
+  assert.match(neither.why, /no Chrome or Chromium.*no display/);
+  assert.equal(route({ herdr: true, mod: true, chrome: true, platform: "linux", env: {} }).route, "webtab");
+});
+
 test("the dialog names who is asking", () => {
   assert.equal(whoIsAsking({ CLAUDECODE: "1" }), "Claude Code");
   assert.equal(whoIsAsking({ CODEX_SANDBOX: "seatbelt" }), "Codex");
@@ -111,7 +126,24 @@ test("the launcher runs this node on the installed opener", () => {
   assert.equal(sh.mode, 0o755);
   const [cmd] = launcherFiles("C:/h/app", "C:/node/node.exe", "win32");
   assert.match(cmd.file, /webtab-open\.cmd$/);
-  assert.match(cmd.text, /^@"C:\/node\/node\.exe" ".*open\.mjs" %\*\r\n$/);
+  assert.match(cmd.text, /^@echo off\r\n/);
+  assert.match(cmd.text, /if exist ".*open\.mjs" if exist "C:\/node\/node\.exe" \( "C:\/node\/node\.exe" ".*open\.mjs" %\* & exit \/b \)/);
+  assert.match(cmd.text, /rundll32 url\.dll,FileProtocolHandler "%u%"/);
+});
+
+// The mod removed by hand leaves BROWSER naming the launcher: it must still open a browser.
+test("the launcher opens the system browser itself when the opener is gone", { skip: process.platform === "win32" && "a sh launcher" }, () => {
+  const T = fs.mkdtempSync(path.join(os.tmpdir(), "webtab-launcher-")), bin = path.join(T, "bin"), log = path.join(T, "opened.log");
+  fs.mkdirSync(bin);
+  for (const name of ["open", "xdg-open"]) fs.writeFileSync(path.join(bin, name), `#!/bin/sh\necho "${name} $* BROWSER=\${BROWSER-unset}" >> "${log}"\n`, { mode: 0o755 });
+  const [l] = launcherFiles(path.join(T, "gone-app-home"), process.execPath, process.platform);
+  fs.mkdirSync(path.dirname(l.file), { recursive: true });
+  fs.writeFileSync(l.file, l.text, { mode: l.mode });
+  execFileSync(l.file, ["--as", "An agent", "--timeout", "9", "https://example.com/login?a=1&b=2"],
+    { env: { PATH: `${bin}:/usr/bin:/bin`, BROWSER: l.file }, stdio: "pipe" });
+  const opener = process.platform === "darwin" ? "open" : "xdg-open";
+  assert.equal(fs.readFileSync(log, "utf8"), `${opener} https://example.com/login?a=1&b=2 BROWSER=unset\n`);
+  fs.rmSync(T, { recursive: true, force: true });
 });
 
 test("Codex: BROWSER in a marked [shell_environment_policy], never over one of the person's own", () => {

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `webtab-open` falls back to the system browser whenever the web tab can't show the page, not only
+  without a Herdr window: also when the webtab mod isn't installed in the app home, or no Chrome or
+  Chromium is found. And the `BROWSER` launcher opens the system browser by itself when the opener is
+  gone (the mod removed by hand), so everything that honours `BROWSER` still gets a browser.
 - Fix: a web tab the question ("Open a web page?") opened didn't get the keyboard: typing did nothing
   until the person clicked outside the tab and back. The dialog opened the tab and then closed, and
   closing a dialog hands the keyboard back to what it covered (the tab behind). It now closes first,

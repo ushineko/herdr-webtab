@@ -22,7 +22,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { execFileSync, spawn } from "node:child_process";
 import { pathToFileURL } from "node:url";
-import { appHome, loadConfig, which } from "./common.mjs";
+import { appHome, loadConfig, which, findChrome } from "./common.mjs";
 
 export const EXIT = { ok: 0, usage: 1, declined: 3, timeout: 4 };
 
@@ -59,11 +59,18 @@ export function hasDisplay(platform, env) {
   return platform === "darwin" || platform === "win32" || Boolean(env.DISPLAY || env.WAYLAND_DISPLAY);
 }
 
-/** Where a URL goes: the Herdr window here, else the system browser, else printed for the person. */
-export function route({ herdr, platform, env }) {
-  if (herdr) return { route: "webtab" };
-  if (hasDisplay(platform, env)) return { route: "system", why: "no Herdr window runs for this app home on this machine" };
-  return { route: "print", why: "no Herdr window and no display on this machine (an agent on another machine?)" };
+/**
+ * Where a URL goes: the web tab when it can show it (a Herdr window here, the webtab mod installed, a
+ * Chrome or Chromium to run), else the system browser, else printed for the person. BROWSER points here
+ * for everything that honours it, so a missing piece must mean the system browser, never a dead end.
+ */
+export function route({ herdr, mod = true, chrome = true, platform, env }) {
+  const why = !herdr ? "no Herdr window runs for this app home on this machine"
+    : !mod ? "the webtab mod isn't installed in this app home"
+    : !chrome ? "no Chrome or Chromium was found for the web tab" : null;
+  if (!why) return { route: "webtab" };
+  if (hasDisplay(platform, env)) return { route: "system", why };
+  return { route: "print", why: `${why}, and there is no display on this machine (an agent on another machine?)` };
 }
 
 export function parseArgs(argv) {
@@ -121,7 +128,9 @@ async function main() {
   const home = appHome(o.home), { cfg, paths: P } = loadConfig(home);
   const dry = process.env.WEBTAB_OPEN_DRY_RUN === "1";
   const bin = process.env.WEBTAB_OPEN_NO_HERDR === "1" ? null : herdrApp();
-  const r = route({ herdr: Boolean(bin), platform: process.platform, env: process.env });
+  const mod = fs.existsSync(path.join(home, "mods", "webtab", "mod.json"));
+  const chrome = Boolean(findChrome(cfg));
+  const r = route({ herdr: Boolean(bin), mod, chrome, platform: process.platform, env: process.env });
   const who = whoIsAsking(process.env, o.as);
   if (dry) { console.log(JSON.stringify({ ...r, url: u.url, target: o.target, background: o.background, who, switchOnOpen: cfg.switchOnOpen })); return EXIT.ok; }
   if (o.target && r.route !== "webtab") { console.error(`webtab-open: ${r.why}; a browser tab can only be shown in a Herdr web tab.`); return EXIT.ok; }

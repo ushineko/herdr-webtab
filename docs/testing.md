@@ -85,6 +85,8 @@ Dry runs only (`WEBTAB_OPEN_DRY_RUN=1`): nothing opens a browser or a dialog.
 | the queue the dialog reads keeps order and drops requests that are gone | A mod can't list a folder; the queue is how the dialog finds requests. |
 | BROWSER in Claude Code: set when free or ours, never over the person's own | Installing must not take over a browser someone chose. |
 | the launcher runs this node on the installed opener | `BROWSER` names one program. |
+| no webtab mod or no Chrome: the system browser, saying which | A question whose web tab then never loads would strand a login. |
+| the launcher opens the system browser itself when the opener is gone | `BROWSER` still names the launcher after the mod is removed by hand; fake `open`/`xdg-open` record the URL and that `BROWSER` was dropped. |
 | Codex: BROWSER in a marked [shell_environment_policy], never over one of the person's own | A TOML table can't be declared twice; theirs isn't ours to rewrite. |
 | OpenCode: only our MCP entry comes out, and empty holders with it | OpenCode's CLI has no remove; uninstall edits its config. |
 
