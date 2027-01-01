@@ -8,6 +8,8 @@
 //   node install.mjs --no-agents     skip the MCP server and the AGENTS.local.md note
 //   node install.mjs --no-guard      skip Guard (the agent hook for Claude Code / Codex and the terminal watcher)
 //   node install.mjs --chrome <path> --profile <dir>   choose the browser binary / profile folder
+//   node install.mjs --link <app home>   another app home on this machine (a second window) shares this one's
+//                                  web tab: its mods and data/webtab are links to these (repeatable; not Windows)
 //   node install.mjs --install-chromium   download Playwright's Chromium if no browser is found
 //
 // Undo everything with: node uninstall.mjs
@@ -23,6 +25,7 @@ const G = await import(new URL("./mods/webtab/node/guard.mjs", import.meta.url))
 const argv = process.argv.slice(2);
 const has = (f) => argv.includes(f);
 const val = (f) => { const i = argv.indexOf(f); const v = i >= 0 ? argv[i + 1] : undefined; return v && !v.startsWith("--") ? v : undefined; };
+const vals = (f) => argv.flatMap((a, i) => (a === f && argv[i + 1] && !argv[i + 1].startsWith("--") ? [argv[i + 1]] : []));
 const say = (s) => console.log("  " + s);
 const warn = (s) => console.log("  ! " + s);
 const GUARD = !has("--no-guard");
@@ -120,6 +123,28 @@ fs.mkdirSync(P.bin, { recursive: true });
 for (const l of LAUNCHERS) { fs.writeFileSync(l.file, l.text); fs.chmodSync(l.file, l.mode); }
 const OPEN = C.fwd(LAUNCHERS[0].file);
 say(`opener: ${OPEN}`);
+
+// ---------- 2b. other app homes on this machine that share this web tab (--link) ----------
+// A second window (its own app home, its own core session) gets links to this home's mods and data/webtab:
+// one engine and one browser for both, and one identity. Each window's requests still land in that window,
+// since its terminals carry its HERDR_APP_HOME and the opener asks the window of that home.
+const LINKS = vals("--link").map((d) => path.resolve(d));
+const SHARED_MODS = ["webtab", "webtab-new", "webtab-ask"];
+function linkInto(target, src) {
+  let st = null; try { st = fs.lstatSync(target); } catch {}
+  if (st && !st.isSymbolicLink()) { warn(`link: ${C.fwd(target)} exists and isn't a link; left alone`); return; }
+  if (st && fs.readlinkSync(target) === src) return;
+  if (st) fs.rmSync(target);
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  fs.symlinkSync(src, target, "dir");
+}
+if (LINKS.length && C.IS_WIN) warn("link: --link is for a second window's app home on Linux or macOS; skipped on Windows");
+else for (const L of LINKS) {
+  if (!fs.existsSync(path.join(L, "mods"))) { warn(`link: ${C.fwd(L)} has no mods folder (not an app home?); skipped`); continue; }
+  for (const m of SHARED_MODS) linkInto(path.join(L, "mods", m), path.join(HOME, "mods", m));
+  linkInto(path.join(L, "data", "webtab"), P.dir);
+  say(`linked: ${C.fwd(L)} shares this web tab (${SHARED_MODS.join(", ")}, data/webtab)`);
+}
 
 // ---------- 3. optional: + menu row in the person's own tab bars ----------
 const MARK = "/* webtab: was ";
@@ -306,12 +331,14 @@ if (!has("--no-agents")) {
   const section = fs.readFileSync(path.join(REPO, "agents", "AGENTS.local.section.md"), "utf8")
     .replace(/^\{\{guardNote\}\}\r?\n/m, vars.guardNote ? vars.guardNote + "\n" : "")
     .replace(/\{\{(\w+)\}\}/g, (_, k) => String(vars[k] ?? "")).trim();
-  let cur = fs.existsSync(notes) ? fs.readFileSync(notes, "utf8") : "# Notes on this machine's Herdr setup\n";
   const BEGIN = "<!-- herdr-webtab:start", END = "<!-- herdr-webtab:end -->";
-  const a = cur.indexOf(BEGIN), b = cur.indexOf(END);
-  cur = a >= 0 && b > a ? cur.slice(0, a) + section + cur.slice(b + END.length) : cur.trimEnd() + "\n\n" + section + "\n";
-  fs.writeFileSync(notes, cur);
-  say(`agent note: ${C.fwd(notes)}`);
+  for (const file of [notes, ...(C.IS_WIN ? [] : LINKS.filter((L) => fs.existsSync(path.join(L, "mods"))).map((L) => path.join(L, "AGENTS.local.md")))]) {
+    let cur = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "# Notes on this machine's Herdr setup\n";
+    const a = cur.indexOf(BEGIN), b = cur.indexOf(END);
+    cur = a >= 0 && b > a ? cur.slice(0, a) + section + cur.slice(b + END.length) : cur.trimEnd() + "\n\n" + section + "\n";
+    fs.writeFileSync(file, cur);
+    say(`agent note: ${C.fwd(file)}`);
+  }
 }
 
 // ---------- 6. Guard: a PreToolUse hook for Claude Code and Codex, its rules file ----------

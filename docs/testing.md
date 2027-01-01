@@ -149,6 +149,7 @@ with `--skip-mcp-download --no-start`, so no real agent CLI or config is touched
 | a BROWSER the person set for Claude Code stays, through install and uninstall | Theirs is never taken over or taken away. |
 | install and uninstall register the MCP server through each agent's CLI | Fake `claude`, `codex`, `opencode` and `agy` log their arguments, on a PATH holding nothing else, so no real agent config is touched. Checked failing with the agy registration turned off. |
 | reinstalling keeps this app home's id and name: its web tabs still know their home | A new id would turn every open web tab into a card. |
+| --link: a second app home gets links to this one's web tab, and uninstall takes only those | Two windows on one machine share one engine and browser; the person's own mods in that home stay. |
 | install records the node on PATH when it is this node, not its versioned folder | Homebrew's node lives in a versioned folder that `brew upgrade` deletes. |
 
 ### MCP (`test/mcp.test.mjs`)

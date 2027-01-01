@@ -254,3 +254,27 @@ test("install and uninstall register the MCP server through each agent's CLI", {
   assert.ok(after.includes("claude mcp remove --scope user webtab"), after.join("\n"));
   assert.deepEqual(JSON.parse(read(ocFile)), OC, "uninstall takes only our OpenCode entry out");
 });
+
+// A second window on the same machine (its own app home) shares this one's web tab: one engine, one
+// browser, one identity. Its requests still land in its own window (its terminals' HERDR_APP_HOME).
+test("--link: a second app home gets links to this one's web tab, and uninstall takes only those", { skip: process.platform === "win32" && "links are for Linux and macOS" }, async () => {
+  fs.mkdirSync(path.join(APP, "data/webtab"), { recursive: true });
+  fs.writeFileSync(path.join(APP, "data/webtab/config.json"), JSON.stringify({ port: await freePort(), httpPort: await freePort(), cdpPort: await freePort() }));
+  const WORK = path.join(T, "herdr-app-work");
+  fs.mkdirSync(path.join(WORK, "mods", "nav"), { recursive: true }); // one of the person's own mods, untouched
+  sh("install.mjs", "--no-guard", "--skip-mcp-download", "--no-start", "--link", WORK);
+  for (const m of ["webtab", "webtab-new", "webtab-ask"]) {
+    assert.ok(fs.lstatSync(path.join(WORK, "mods", m)).isSymbolicLink(), m);
+    assert.equal(fs.realpathSync(path.join(WORK, "mods", m)), fs.realpathSync(path.join(APP, "mods", m)));
+  }
+  assert.equal(fs.realpathSync(path.join(WORK, "data/webtab")), fs.realpathSync(path.join(APP, "data/webtab")), "one engine's data: token, config, frames, identity");
+  assert.match(read(WORK, "AGENTS.local.md"), /<!-- herdr-webtab:start/);
+  sh("install.mjs", "--no-guard", "--skip-mcp-download", "--no-start", "--link", WORK); // again: nothing breaks
+  assert.ok(fs.lstatSync(path.join(WORK, "data/webtab")).isSymbolicLink());
+  sh("uninstall.mjs", "--link", WORK);
+  for (const m of ["webtab", "webtab-new", "webtab-ask"]) assert.ok(!fs.existsSync(path.join(WORK, "mods", m)), m);
+  assert.ok(!fs.existsSync(path.join(WORK, "data/webtab")));
+  assert.ok(!fs.existsSync(path.join(WORK, "AGENTS.local.md")));
+  assert.ok(fs.existsSync(path.join(WORK, "mods", "nav")), "the person's own mods stay");
+  sh("uninstall.mjs", "--purge");
+});

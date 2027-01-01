@@ -65,6 +65,7 @@ Or ask your Herdr agent: *"add the mod at github.com/Stormxftw/herdr-webtab and 
 | `--no-agents` | Skips the MCP server and the agent note |
 | `--no-guard` | Skips Guard (the agent hook, its rules file and the terminal watcher) |
 | `--chrome <path>` | Uses this browser binary |
+| `--link <app home>` | A second window's app home on this machine shares this web tab (links to its mods and `data/webtab`; repeatable; not Windows) |
 | `--profile <dir>` | Keeps the browser profile here (default `~/.config/herdr-app/data/webtab/profile`) |
 | `--install-chromium` | Downloads Playwright's Chromium if no browser is found |
 

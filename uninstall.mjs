@@ -2,7 +2,7 @@
 // herdr-webtab uninstaller: undoes install.mjs. Keeps the browser profile and config in
 // <appHome>/data/webtab unless you pass --purge.
 //
-//   node uninstall.mjs [--purge] [--keep-browser] [--app-home <dir>]
+//   node uninstall.mjs [--purge] [--keep-browser] [--app-home <dir>] [--link <app home>]...
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
@@ -50,6 +50,19 @@ if (fs.existsSync(mods)) {
   for (const m of ["webtab", "webtab-new", "webtab-ask", "webtab-guard", "new-menu-web"]) {
     const d = path.join(mods, m);
     if (fs.existsSync(d)) { fs.rmSync(d, { recursive: true, force: true }); say(`removed mod ${m}`); }
+  }
+}
+
+// --link homes: only the links install.mjs made to this home, and the agent note in them
+for (const L of argv.flatMap((a, i) => (a === "--link" && argv[i + 1] ? [path.resolve(argv[i + 1])] : []))) {
+  for (const t of [...["webtab", "webtab-new", "webtab-ask"].map((m) => path.join(L, "mods", m)), path.join(L, "data", "webtab")]) {
+    try { if (fs.lstatSync(t).isSymbolicLink() && fs.readlinkSync(t).startsWith(HOME)) { fs.rmSync(t); say(`removed link ${C.fwd(t)}`); } } catch {}
+  }
+  const n = path.join(L, "AGENTS.local.md");
+  const t = quiet(() => fs.readFileSync(n, "utf8"));
+  if (t !== undefined) {
+    const u = t.replace(/\n*<!-- herdr-webtab:start[\s\S]*?<!-- herdr-webtab:end -->\n?/g, "\n");
+    if (u !== t) { if (u.trim() === "# Notes on this machine's Herdr setup" || !u.trim()) fs.rmSync(n); else fs.writeFileSync(n, u.trimEnd() + "\n"); say(`agent note removed from ${C.fwd(n)}`); }
   }
 }
 

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `install.mjs --link <app home>`: a second window's app home on the same machine (Linux or macOS) shares
+  this one's web tab through links to its mods and `data/webtab`: one engine, one browser and one
+  identity for both windows. Each window's requests still land in that window, since its terminals
+  carry its `HERDR_APP_HOME`. `uninstall.mjs --link` takes only those links out.
 - **Where a web tab runs, when Herdr spans machines.** A web tab is a Herdr tab, and every window showing
   its space draws it, so each started its own browser on its own machine with the same URL, and nothing
   said so. Each app home now has an id and a name (the installer sets `instance` and `label`), and a web
